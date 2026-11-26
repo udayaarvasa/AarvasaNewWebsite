@@ -94,7 +94,8 @@ export function PanoramaTourViewer({
       const next = sceneById(tour, id);
       if (!next) continue;
       const url = (compact && next.compactImageUrl) || next.imageUrl;
-      void fetch(url, { credentials: "omit", signal: controller.signal, priority: "low" } as RequestInit).catch(() => {});
+      // The same request the viewer will make, so the browser cache can answer it.
+      void fetch(url, { credentials: "same-origin", signal: controller.signal, priority: "low" } as RequestInit).catch(() => {});
     }
     return () => controller.abort();
   }, [readySceneId, scene, tour, compact]);

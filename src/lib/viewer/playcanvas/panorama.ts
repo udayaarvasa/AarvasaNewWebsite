@@ -82,7 +82,8 @@ const abortError = () => new DOMException("Panorama load was superseded", "Abort
  * selected): nothing is kept, and the promise rejects with an AbortError.
  */
 export async function loadPanorama(app: AppBase, url: string, initialView: PanoramaView, signal: AbortSignal): Promise<SceneContent> {
-  const response = await fetch(url, { signal, credentials: "omit" });
+  // No credentials ever leave for the CDN; a same-origin image gets the site's own (e.g. a staging deployment's basic auth).
+  const response = await fetch(url, { signal, credentials: "same-origin" });
   if (!response.ok) throw new Error(`Panorama failed to load (HTTP ${response.status})`);
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (!(PANORAMA_CONTENT_TYPES as readonly string[]).includes(type)) throw new Error("Panorama is not a JPEG or WebP image");

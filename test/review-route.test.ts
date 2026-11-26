@@ -113,3 +113,13 @@ test("the asset fetcher refuses outside a review build and rejects altered files
   assert.equal(verifyAsset(path.join(dir, "missing"), assets[0]), false);
   assert.equal(keyFor(assets[0]), `${assets[0].sha256.slice(0, 16)}/${assets[0].file}`);
 });
+
+test("viewer downloads send the site's own credentials to the site only, and none to the CDN", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const file of ["src/lib/viewer/playcanvas/model-loader.ts", "src/lib/viewer/playcanvas/panorama.ts", "src/components/viewer/panorama-tour.tsx"]) {
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    // "same-origin": a staging deployment's basic auth reaches its own files; cross-origin (CDN) requests carry nothing.
+    assert.match(source, /credentials: "same-origin"/, file);
+    assert.doesNotMatch(source, /credentials: "include"/, file);
+  }
+});

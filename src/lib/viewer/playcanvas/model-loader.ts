@@ -27,11 +27,13 @@ function isContainerResource(value: object | null): value is ContainerResource {
  * Download a GLB with byte progress and return a blob URL for it.
  *
  * Only used when someone is listening for progress. Same request the asset
- * loader would make (anonymous CORS), so the CDN's policy applies unchanged;
- * a failed fetch rejects exactly as a failed asset load does.
+ * loader would make: anonymous CORS to the media CDN, so its policy applies
+ * unchanged, and the site's own credentials (a session, or a staging
+ * deployment's basic auth) for a same-origin file, as PlayCanvas's XHR loader
+ * sends them. A failed fetch rejects exactly as a failed asset load does.
  */
 async function fetchWithProgress(url: string, onProgress: (p: LoadProgress) => void, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(url, { mode: "cors", credentials: "omit", signal });
+  const res = await fetch(url, { mode: "cors", credentials: "same-origin", signal });
   if (!res.ok || !res.body) throw new Error(`Model failed to load: ${url} (${res.status})`);
   const total = Number(res.headers.get("content-length")) || 0;
   let received = 0;
