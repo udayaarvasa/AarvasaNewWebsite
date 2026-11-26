@@ -32,13 +32,15 @@ import { formatCurrency, inrEstimate, AED_TO_INR } from "@/lib/currency";
 import { loadProjectModel } from "@/lib/services/project-models";
 import { loadProjectTour } from "@/lib/services/project-panoramas";
 import { loadProjectSplat } from "@/lib/services/project-splats";
+import { loadProjectExplore } from "@/lib/services/project-explore";
 import { ExploreArea } from "@/components/property/explore-area";
 import { NearbyPlaces } from "@/components/property/nearby-places";
 import { ImmersiveTour } from "@/components/property/immersive-tour";
 import { loadImmersiveTour } from "@/lib/services/immersive-tour";
-import { exploreAreaMode } from "@/lib/maps/google-3d";
+import { exploreAreaMode, MODEL_OVERLAY_PLACEMENT } from "@/lib/maps/google-3d";
 import ImmersiveSection from "./immersive-section";
-import { ExploreBoard } from "./explore-board";
+import { ExploreBoard, type BoardFloors } from "./explore-board";
+import { ProjectFloorExplorer } from "./floor-explorer";
 import { MapPin } from "lucide-react";
 import { FadeUp, LuxHeading } from "@/components/lux/motion";
 import { Container as LuxContainer, GhostButton, GoldButton } from "@/components/lux/primitives";
@@ -123,10 +125,13 @@ export default async function ProjectPage({
   /* All three come from the database where the project has published media, so
      a model a creator published through the studio appears here rather than only
      the hand-authored pilot asset. */
-  const [viewer, tour, splat, films] = await Promise.all([
+  const [viewer, tour, splat, explore, films] = await Promise.all([
     loadProjectModel(project),
     loadProjectTour(project),
     loadProjectSplat(project),
+    /* Floors, homes and their tours. Null unless a floor manifest for this
+       project has been approved with verified levels and floor heights. */
+    loadProjectExplore(project),
     /* The developer's films, through the PUBLIC media resolver only. Null until
        they have been through upload, worker, review and release — there is no
        local file for this to fall back to, by design. */
@@ -153,12 +158,29 @@ export default async function ProjectPage({
       ? { url: `${PUBLIC_MODEL_ORIGIN}/${media.storageKey}/${media.entryFile}`, ...media.mapOverlay }
       : null;
 
+  /* The floor explorer needs the model its bands were authored against to be
+     the one on screen; the gate has already checked the two ids match. A
+     selected floor is outlined in the map scene only where the model stands
+     there, at the same anchor and heading its overlay uses. */
+  const floors: BoardFloors | null =
+    explore && viewer
+      ? {
+          experience: explore,
+          model: { label: viewer.label, source: viewer.source, poster: viewer.poster ?? undefined },
+          placement:
+            mapModel && area.kind !== "unavailable"
+              ? { anchor: mapModel.coordinates ?? area.center, headingDeg: mapModel.headingDegrees ?? MODEL_OVERLAY_PLACEMENT.orientation.heading }
+              : null,
+        }
+      : null;
+
   /* Capability marks come from what actually passed server-side gating. A
      format with no published asset is omitted — never a dead control. */
   const produced: string[] = [
     ...(viewer ? ["3D"] : []),
     ...(tour ? ["360°"] : []),
     ...(splat ? ["Scan"] : []),
+    ...(floors ? ["Floors"] : []),
     ...(hasArea ? ["Area"] : []),
     ...(project.planImages.length > 0 ? ["Plan"] : []),
   ];
@@ -345,6 +367,8 @@ export default async function ProjectPage({
             <div className="mt-[var(--s-8)]">
               <ExploreBoard
                 projectName={project.name}
+                projectSlug={project.slug}
+                floors={floors}
                 surroundings={
                   <>
                     <ExploreArea
@@ -398,6 +422,17 @@ export default async function ProjectPage({
                     projectName={project.name}
                     projectSlug={project.slug}
                   />
+                </div>
+              </div>
+            )}
+
+            {/* Floors and homes — only where a floor manifest was released. */}
+            {floors && (
+              <div className="lg:col-span-2">
+                <h3 className="av-label text-stage-ink">Floors and homes</h3>
+                <p className="mt-1 text-[14px] text-stage-muted">Choose a floor, then a home on its plan</p>
+                <div className="mt-[var(--s-5)]">
+                  <ProjectFloorExplorer floors={floors} projectSlug={project.slug} />
                 </div>
               </div>
             )}

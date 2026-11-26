@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Eye, EyeOff, Info, List, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,17 @@ import { trackViewerEvent } from "@/lib/viewer/analytics";
 import { navigate, sceneById, sceneSource, tourFloors, type PanoramaTour, type TourHotspot, type TourScene } from "@/lib/viewer/tour";
 import type { ViewerEngine, ViewerStatus } from "@/lib/viewer/types";
 
+const COMPACT_QUERY = "(pointer: coarse), (max-width: 640px)";
+function subscribeCompact(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const query = window.matchMedia(COMPACT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function isCompactViewer(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(COMPACT_QUERY).matches;
+}
+
 export type PanoramaTourViewerProps = {
   tour: PanoramaTour;
   /** Project slug, for analytics only. */
@@ -16,6 +27,19 @@ export type PanoramaTourViewerProps = {
   className?: string;
   /** Shows a close button that calls this (the parent unmounts the tour). */
   onExit?: () => void;
+  /** What the close button is called when leaving goes somewhere specific, e.g. "Back to floor plan". */
+  exitLabel?: string;
+  /** "visible" opens the first room without a second press, for a tour the visitor has already asked for. */
+  loadOn?: "interaction" | "visible";
+  /**
+   * Extra UI over the tour that needs to know the current room and how to
+   * change it (e.g. a plan minimap). Positioned by the caller.
+   */
+  aside?: (context: { scene: TourScene; goTo: (sceneId: string) => void }) => React.ReactNode;
+  /** The room to open on, when it is not the tour's start (e.g. from a link). Read once. */
+  initialSceneId?: string;
+  /** Called whenever the visitor moves to another room. */
+  onSceneChange?: (sceneId: string) => void;
   onStatusChange?: (status: ViewerStatus) => void;
 };
 
@@ -25,17 +49,66 @@ export type PanoramaTourViewerProps = {
  * and GPU context are kept, only the current room's panorama is resident, and a
  * room that is superseded while loading is cancelled by the engine.
  */
-export function PanoramaTourViewer({ tour, analyticsId, className, onExit, onStatusChange }: PanoramaTourViewerProps) {
-  const [currentId, setCurrentId] = useState(tour.startSceneId);
+export function PanoramaTourViewer({
+  tour,
+  analyticsId,
+  className,
+  onExit,
+  exitLabel,
+  loadOn = "interaction",
+  aside,
+  initialSceneId,
+  onSceneChange,
+  onStatusChange,
+}: PanoramaTourViewerProps) {
+  const [currentId, setCurrentId] = useState(() => (initialSceneId && sceneById(tour, initialSceneId) ? initialSceneId : tour.startSceneId));
+  const [prevInitialSceneId, setPrevInitialSceneId] = useState(initialSceneId);
+  if (initialSceneId !== prevInitialSceneId) {
+    setPrevInitialSceneId(initialSceneId);
+    if (initialSceneId && sceneById(tour, initialSceneId) && initialSceneId !== currentId) {
+      setCurrentId(initialSceneId);
+    }
+  }
   const scene = sceneById(tour, currentId) ?? tour.scenes[0];
-  const source = useMemo(() => sceneSource(scene), [scene]);
+  /* Arriving through a door opens the room facing the way the visitor walked
+     (the hotspot's arrival yaw); any other arrival uses the room's own view. */
+  const [arrival, setArrival] = useState<{ sceneId: string; yawDeg: number } | null>(null);
+  // Phones and narrow viewers take the compact panorama where a scene has one.
+  const compact = useSyncExternalStore(subscribeCompact, isCompactViewer, () => false);
+  const source = useMemo(() => {
+    const base = sceneSource(scene, compact);
+    if (base.kind !== "panorama" || arrival?.sceneId !== scene.id) return base;
+    return { ...base, initialView: { ...base.initialView, yawDeg: arrival.yawDeg, pitchDeg: Math.min(base.initialView.pitchDeg, 0) } };
+  }, [scene, arrival, compact]);
+
+  /* Once a room is on screen, fetch the rooms its doors lead to in the
+     background, so walking through one opens from the browser cache. */
+  const [readySceneId, setReadySceneId] = useState<string | null>(null);
+  useEffect(() => {
+    if (readySceneId !== scene.id) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "")) return;
+    const controller = new AbortController();
+    const targets = new Set(scene.hotspots.flatMap((h) => (h.type === "navigation" && h.targetSceneId ? [h.targetSceneId] : [])));
+    for (const id of targets) {
+      const next = sceneById(tour, id);
+      if (!next) continue;
+      const url = (compact && next.compactImageUrl) || next.imageUrl;
+      void fetch(url, { credentials: "omit", signal: controller.signal, priority: "low" } as RequestInit).catch(() => {});
+    }
+    return () => controller.abort();
+  }, [readySceneId, scene, tour, compact]);
+  const onSceneChangeRef = useRef(onSceneChange);
+  useEffect(() => {
+    onSceneChangeRef.current = onSceneChange;
+  });
   const [notice, setNotice] = useState<string | null>(null);
   // The scene being requested, for status analytics. Set in the event handler, not in
   // an effect: the viewer reports status from its own effects, which run first.
   const sceneIdRef = useRef(scene.id);
 
   const goTo = useCallback(
-    (targetId: string | undefined, via: "hotspot" | "selector") => {
+    (targetId: string | undefined, via: "hotspot" | "selector", arrivalYawDeg?: number) => {
       const result = navigate(tour, scene.id, targetId);
       if (!result.ok) {
         if (result.reason === "missing-target") {
@@ -47,6 +120,8 @@ export function PanoramaTourViewer({ tour, analyticsId, className, onExit, onSta
       setNotice(null);
       sceneIdRef.current = result.scene.id;
       setCurrentId(result.scene.id);
+      setArrival(arrivalYawDeg === undefined ? null : { sceneId: result.scene.id, yawDeg: arrivalYawDeg });
+      onSceneChangeRef.current?.(result.scene.id);
       trackViewerEvent("panorama_navigation", { project: analyticsId, fromSceneId: scene.id, toSceneId: result.scene.id, via });
     },
     [tour, scene.id, analyticsId],
@@ -60,6 +135,7 @@ export function PanoramaTourViewer({ tour, analyticsId, className, onExit, onSta
   const handleStatus = useCallback(
     (status: ViewerStatus) => {
       onStatusRef.current?.(status);
+      if (status === "ready") setReadySceneId(sceneIdRef.current);
       if (status === "error") trackViewerEvent("viewer_error", { project: analyticsId, mode: "panorama", sceneId: sceneIdRef.current, errorKind: "load" });
     },
     [analyticsId],
@@ -70,11 +146,13 @@ export function PanoramaTourViewer({ tour, analyticsId, className, onExit, onSta
       className={className}
       label={tour.label}
       source={source}
-      loadOn="interaction"
+      loadOn={loadOn}
       loadLabel="Open 360° tour"
       onStatusChange={handleStatus}
       overlay={(engine, status) => (
         <TourOverlay
+          exitLabel={exitLabel}
+          aside={aside}
           engine={engine}
           status={status}
           tour={tour}
@@ -95,12 +173,14 @@ type OverlayProps = {
   tour: PanoramaTour;
   scene: TourScene;
   notice: string | null;
-  onNavigate: (targetId: string | undefined, via: "hotspot" | "selector") => void;
+  onNavigate: (targetId: string | undefined, via: "hotspot" | "selector", arrivalYawDeg?: number) => void;
   onExit?: () => void;
+  exitLabel?: string;
+  aside?: PanoramaTourViewerProps["aside"];
   analyticsId?: string;
 };
 
-function TourOverlay({ engine, status, tour, scene, notice, onNavigate, onExit, analyticsId }: OverlayProps) {
+function TourOverlay({ engine, status, tour, scene, notice, onNavigate, onExit, exitLabel, aside, analyticsId }: OverlayProps) {
   const panelId = useId();
   const [showHotspots, setShowHotspots] = useState(true);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -124,7 +204,7 @@ function TourOverlay({ engine, status, tour, scene, notice, onNavigate, onExit, 
     trackViewerEvent("hotspot_clicked", { project: analyticsId, sceneId: scene.id, hotspotId: hotspot.id, hotspotType: hotspot.type });
     if (hotspot.type === "navigation") {
       setInfo(null);
-      onNavigate(hotspot.targetSceneId, "hotspot");
+      onNavigate(hotspot.targetSceneId, "hotspot", hotspot.arrivalYawDeg);
     } else {
       setInfo({ sceneId: scene.id, hotspot });
     }
@@ -170,7 +250,7 @@ function TourOverlay({ engine, status, tour, scene, notice, onNavigate, onExit, 
             {showHotspots ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
           </Button>
           {onExit && (
-            <Button variant="ghost" size="icon" onClick={onExit} aria-label="Close 360° tour" title="Close tour" className="h-10 w-10 shrink-0 text-foreground">
+            <Button variant="ghost" size="icon" onClick={onExit} aria-label={exitLabel ?? "Close 360° tour"} title={exitLabel ?? "Close tour"} className="h-10 w-10 shrink-0 text-foreground">
               <X className="h-4 w-4" aria-hidden />
             </Button>
           )}
@@ -224,6 +304,19 @@ function TourOverlay({ engine, status, tour, scene, notice, onNavigate, onExit, 
           </div>
         )}
       </div>
+
+      {aside?.({ scene, goTo: (sceneId) => onNavigate(sceneId, "selector") })}
+
+      {/* A generated tour says so permanently, in the interface rather than across the room's walls. */}
+      {tour.placeholder && (
+        <p
+          role="note"
+          data-tour-disclosure
+          className="pointer-events-none absolute bottom-[4.25rem] left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold tracking-wide text-white backdrop-blur-md lg:bottom-3"
+        >
+          Generated sample · not a real home
+        </p>
+      )}
 
       {openInfo && (
         <div

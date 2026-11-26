@@ -139,6 +139,34 @@ export type ViewerLighting = {
   intensity: number;
   ambient: number;
   shadows: boolean;
+  /** Tone mapping for the rendered image. Absent = linear, as production pages render. */
+  toneMapping?: "neutral" | "aces";
+  /** A plain ground under a model, so its shadow has somewhere to fall. Needs `shadows`. */
+  ground?: boolean;
+  /**
+   * A generated environment for reflections and soft ambient light. Never shown
+   * as a backdrop. "daylight" is an exterior sky (for facades); "interior" a warm
+   * room light (for open-roofed apartments, where a blue sky tints white
+   * surfaces). Absent = no environment, as production pages render.
+   */
+  environment?: "daylight" | "interior";
+  /** Strength of `environment` reflections and ambient light. Default 0.85. */
+  environmentIntensity?: number;
+};
+
+/**
+ * A rendering look for one of a model's materials, by its name in the file.
+ * Applied at runtime and undone by clearing: the file is never changed, so a
+ * look can be tried, compared and withdrawn without a new model build.
+ */
+export type ViewerMaterialLook = {
+  material: string;
+  /** 0–1; below 1 the material is drawn see-through. */
+  opacity?: number;
+  /** 0 (mirror) – 1 (matte). */
+  roughness?: number;
+  /** 0–1. */
+  metalness?: number;
 };
 
 /** How far a model download has got. */
@@ -157,6 +185,23 @@ export type ViewerEngineOptions = {
   onLoadProgress?: (progress: LoadProgress) => void;
   lighting?: ViewerLighting;
 };
+
+/**
+ * One pickable volume of a building model: footprint polygons in the model's
+ * own (x, z) units between two heights. Structural, like everything in this
+ * file; built from a project's floor manifest by src/lib/explore/floor-geometry.ts.
+ */
+export type ViewerFloorVolume = {
+  id: string;
+  /** False: never highlighted or returned as a floor, but still hides what is behind it. */
+  selectable: boolean;
+  footprints: readonly (readonly (readonly [number, number])[])[];
+  y0: number;
+  y1: number;
+};
+
+/** The floors of the model being shown. Additive: the model itself is untouched. */
+export type ViewerFloorLayer = { volumes: readonly ViewerFloorVolume[] };
 
 /**
  * One engine instance, owning its own canvas, GPU context and listeners.
@@ -180,6 +225,28 @@ export interface ViewerEngine {
    * panorama is shown.
    */
   projectDirection(yawDeg: number, pitchDeg: number): { x: number; y: number } | null;
+  /**
+   * Attaches the floors of the model being shown, or removes them (null). The
+   * layer only draws highlights; it never alters the model. Applies to model
+   * sources, survives a source reload, and loads its code on first use.
+   */
+  setFloorLayer(layer: ViewerFloorLayer | null): void;
+  /**
+   * The volume under a point on the canvas (CSS pixels from its top-left
+   * corner): the nearest one the view ray enters, whether or not it is a
+   * selectable floor. Null over empty space or when no layer is attached.
+   */
+  pickFloor(x: number, y: number): { id: string; selectable: boolean } | null;
+  /** Which floor is drawn as hovered and which as selected. */
+  setFloorHighlight(state: { hoverId: string | null; selectedId: string | null }): void;
+  /**
+   * Eases the camera onto a floor of the attached layer, framing the whole
+   * floor from the current direction; null returns to the opening view. The
+   * visitor can orbit, zoom, pan and reset from there as usual.
+   */
+  focusFloor(id: string | null): void;
+  /** Applies material looks to the model shown (and to any model shown later), or restores the file's own (null). */
+  setMaterialLooks(looks: readonly ViewerMaterialLook[] | null): void;
   /** Called after every rendered frame in which the view changed. Returns an unsubscribe function. */
   onViewChange(listener: () => void): () => void;
   /**

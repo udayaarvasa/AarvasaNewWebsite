@@ -49,8 +49,25 @@ export const MODEL_DELIVERY_PROD_STACK_ID = "AarvasaModelsProd-Delivery";
 /** The only browser origins that may read production models. Exact, never a wildcard. */
 export const PROD_MODEL_READ_ORIGINS = ["https://aarvasa.com", "https://www.aarvasa.com"] as const;
 
+/**
+ * A temporary, exact, non-production review origin (a staging branch's own
+ * https hostname) that may also read models. Off unless an operator names one;
+ * never a wildcard, never plain http, never localhost.
+ */
+const REVIEW_ORIGIN = /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+export function validateReviewOrigins(origins: readonly string[]): string[] {
+  if (origins.length > 2) throw new Error("At most two review origins may read production models.");
+  return origins.map((origin) => {
+    if (!REVIEW_ORIGIN.test(origin)) throw new Error(`Invalid review origin "${origin}": exact lowercase https://host, no wildcard, port, path or trailing slash.`);
+    if ((PROD_MODEL_READ_ORIGINS as readonly string[]).includes(origin)) throw new Error(`"${origin}" is already a production origin.`);
+    return origin;
+  });
+}
+
 export interface ModelDeliveryProdStackProps extends StackProps {
   readonly namePrefix: string;
+  /** Extra exact origins for a staging review, e.g. an Amplify branch hostname. Empty by default. */
+  readonly reviewReadOrigins?: readonly string[];
 }
 
 export class ModelDeliveryProdStack extends Stack {
@@ -60,6 +77,7 @@ export class ModelDeliveryProdStack extends Stack {
   constructor(scope: Construct, id: string, props: ModelDeliveryProdStackProps) {
     super(scope, id, props);
     const prefix = props.namePrefix;
+    const readOrigins = [...PROD_MODEL_READ_ORIGINS, ...validateReviewOrigins(props.reviewReadOrigins ?? [])];
 
     this.bucket = new Bucket(this, "ModelsBucket", {
       bucketName: `${prefix}-${this.account}-${this.region}`,
@@ -97,7 +115,7 @@ export class ModelDeliveryProdStack extends Stack {
       comment: "Exact production-origin CORS for Google's 3D model loader, and media-host security headers.",
       corsBehavior: {
         accessControlAllowCredentials: true,
-        accessControlAllowOrigins: [...PROD_MODEL_READ_ORIGINS],
+        accessControlAllowOrigins: readOrigins,
         accessControlAllowMethods: ["GET", "HEAD", "OPTIONS"],
         accessControlAllowHeaders: ["Range", "Accept"],
         accessControlExposeHeaders: CORS_EXPOSED_HEADERS,
@@ -124,7 +142,7 @@ export class ModelDeliveryProdStack extends Stack {
       functionName: `${prefix}-viewer-request`,
       comment: "Path/extension allowlist, CORS preflight, strip query strings and cookies",
       runtime: FunctionRuntime.JS_2_0,
-      code: FunctionCode.fromInline(renderViewerRequestFunction(PROD_MODEL_READ_ORIGINS)),
+      code: FunctionCode.fromInline(renderViewerRequestFunction(readOrigins)),
     });
 
     this.distribution = new Distribution(this, "ModelsDistribution", {

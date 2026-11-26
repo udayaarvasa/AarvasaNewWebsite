@@ -1,4 +1,7 @@
 import { isPanoramaFixture, PANORAMA_FIXTURE_SIZE, PANORAMA_FIXTURES, type PanoramaFixture } from "@/lib/viewer/panorama-fixtures";
+import { SAMPLE_ROOMS } from "@/lib/explore/sample-rooms";
+import { renderSampleRoom } from "@/lib/explore/sample-room";
+import { readSampleFlatRender } from "@/lib/explore/sample-flat-render";
 
 /**
  * Development-only test panoramas for the 360° tour pilot. Each is an abstract,
@@ -12,8 +15,27 @@ const { width: W, height: H } = PANORAMA_FIXTURE_SIZE;
 const x = (yawDeg: number) => (0.5 + yawDeg / 360) * W;
 const y = (pitchDeg: number) => (0.5 - pitchDeg / 180) * H;
 
+/**
+ * The statement every sample room carries, written across its walls at four
+ * headings so it is in view whichever way the visitor looks.
+ */
+function sampleLabelSvg(name: string, width: number = W): string {
+  // Drawn in the 2048-wide frame and scaled, so the mark is the same size at any resolution. Placed
+  // low, on the floor around the camera (pitch −62°), at four headings: in view whenever the visitor
+  // looks down, and carried by any copy of the image, without lettering across the room's walls. The
+  // viewer shows the same statement permanently in its interface (panorama-tour.tsx).
+  const parts: string[] = [];
+  for (const yaw of [-135, -45, 45, 135]) {
+    const at = `x="${x(yaw)}" text-anchor="middle" font-family="sans-serif"`;
+    parts.push(`<text ${at} y="${y(-62)}" font-size="12" font-weight="700" fill="#2a2420" fill-opacity="0.5">GENERATED SAMPLE · NOT A REAL HOME · ${name.toUpperCase()}</text>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${width / 2}" viewBox="0 0 ${W} ${H}">${parts.join("")}</svg>`;
+}
+
 function fixtureSvg(fixture: PanoramaFixture): string {
-  const { name, hue } = PANORAMA_FIXTURES[fixture];
+  const entry = PANORAMA_FIXTURES[fixture];
+  if (!("hue" in entry)) throw new Error("not a grid fixture");
+  const { name, hue } = entry;
   const parts: string[] = [];
   parts.push(`<rect width="${W}" height="${H}" fill="hsl(${hue} 35% 22%)"/>`);
   // Floor and ceiling bands, so up and down are obvious.
@@ -43,21 +65,55 @@ function fixtureSvg(fixture: PanoramaFixture): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${parts.join("")}</svg>`;
 }
 
-const cache = new Map<PanoramaFixture, Uint8Array>();
+// Kept on globalThis so a dev-server hot reload does not re-render the sample rooms (a few seconds each).
+type Cached = { bytes: Uint8Array<ArrayBuffer>; source: string };
+const cache: Map<string, Promise<Cached>> = ((globalThis as { __aarvasaPanoramaFixtures3?: Map<string, Promise<Cached>> }).__aarvasaPanoramaFixtures3 ??= new Map());
 
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   if (process.env.NODE_ENV === "production") return new Response("Not found", { status: 404 });
   const { file } = await params;
-  const name = file.endsWith(".jpg") ? file.slice(0, -".jpg".length) : "";
+  const stem = file.endsWith(".jpg") ? file.slice(0, -".jpg".length) : "";
+  const compact = stem.endsWith("-2k");
+  const name = compact ? stem.slice(0, -"-2k".length) : stem;
   if (!isPanoramaFixture(name)) return new Response("Not found", { status: 404 });
+  const key = `${name}${compact ? "-2k" : ""}` as const;
 
-  let bytes = cache.get(name);
-  if (!bytes) {
-    const { default: sharp } = await import("sharp");
-    bytes = new Uint8Array(await sharp(Buffer.from(fixtureSvg(name))).jpeg({ quality: 82 }).toBuffer());
-    cache.set(name, bytes);
+  let entry = cache.get(key);
+  if (!entry) {
+    entry = renderFixture(name, compact).catch((error) => {
+      cache.delete(key);
+      throw error;
+    });
+    cache.set(key, entry);
   }
-  return new Response(bytes.slice(), {
-    headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  const rendered = await entry;
+  return new Response(rendered.bytes, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      // Cacheable for a few minutes, so a neighbouring room fetched ahead is reused when the visitor walks in.
+      "Cache-Control": "private, max-age=600",
+      "X-Content-Type-Options": "nosniff",
+      "X-Sample-Source": rendered.source,
+    },
   });
+}
+
+async function renderFixture(name: PanoramaFixture, compact: boolean): Promise<Cached> {
+  const fixture = PANORAMA_FIXTURES[name];
+  const { default: sharp } = await import("sharp");
+  if ("room" in fixture) {
+    // The Blender render of the canonical scene when there is one; otherwise the generated preview.
+    const master = await readSampleFlatRender(`pano-${fixture.room}-4096.jpg`);
+    if (master) {
+      const width = compact ? 2048 : 4096;
+      const image = sharp(master).resize(width, width / 2).composite([{ input: Buffer.from(sampleLabelSvg(fixture.name, width)) }]);
+      return { bytes: new Uint8Array(await image.jpeg({ quality: compact ? 80 : 84, mozjpeg: true }).toBuffer()), source: "blender" };
+    } else {
+      const raw = sharp(Buffer.from(renderSampleRoom(SAMPLE_ROOMS[fixture.room], W)), { raw: { width: W, height: H, channels: 3 } })
+        .composite([{ input: Buffer.from(sampleLabelSvg(fixture.name)) }]);
+      return { bytes: new Uint8Array(await raw.jpeg({ quality: 84 }).toBuffer()), source: "generated" };
+    }
+  } else {
+    return { bytes: new Uint8Array(await sharp(Buffer.from(fixtureSvg(name))).jpeg({ quality: 82 }).toBuffer()), source: "grid" };
+  }
 }

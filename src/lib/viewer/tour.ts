@@ -1,4 +1,4 @@
-import { PANORAMA_LIMITS, isValidView, normalizeView, resolvePanoramaUrl } from "./source";
+import { PANORAMA_LIMITS, isValidView, normalizeView, resolvePanoramaUrl } from "./source.ts";
 import type { PanoramaView, ViewerSource } from "./types";
 
 /**
@@ -39,6 +39,12 @@ export type TourHotspot = {
   type: TourHotspotType;
   /** Required for, and only used by, navigation hotspots. */
   targetSceneId?: string;
+  /**
+   * Navigation only: which way the next room opens, in that room's yaw. Set
+   * so stepping through a door leaves the visitor facing the way they walked;
+   * absent, the room opens on its own initial view.
+   */
+  arrivalYawDeg?: number;
   description?: string;
 };
 
@@ -50,6 +56,8 @@ export type TourScene = {
   floor?: string;
   /** Equirectangular image: a published CDN key URL or a same-origin path. */
   imageUrl: string;
+  /** The same panorama at a smaller size (about 2048 wide), for phones; same URL rules. Optional. */
+  compactImageUrl?: string;
   /** What the panorama shows, for screen readers. */
   alt: string;
   initialView: PanoramaView;
@@ -129,7 +137,9 @@ export function sanitizeTour(input: unknown, cdnOrigins: readonly string[]): San
     }
     const floor = raw.floor === undefined ? undefined : text(raw.floor, TOUR_LIMITS.maxLabelLength) ?? undefined;
     const initialView = isValidView(raw.initialView) ? normalizeView(raw.initialView) : { ...DEFAULT_PANORAMA_VIEW };
-    scenes.push({ id, title, ...(floor ? { floor } : {}), imageUrl, alt, initialView, hotspots: [] });
+    const compactImageUrl = typeof raw.compactImageUrl === "string" ? resolvePanoramaUrl(raw.compactImageUrl, POLICY_ORIGIN, cdnOrigins) : null;
+    if (raw.compactImageUrl !== undefined && !compactImageUrl) problems.push(`scene "${id}": compact image URL is not allowed; the full image is used`);
+    scenes.push({ id, title, ...(floor ? { floor } : {}), imageUrl, ...(compactImageUrl ? { compactImageUrl } : {}), alt, initialView, hotspots: [] });
     pendingHotspots.set(id, Array.isArray(raw.hotspots) ? raw.hotspots : []);
   }
   if (input.scenes.length > TOUR_LIMITS.maxScenes) problems.push(`only the first ${TOUR_LIMITS.maxScenes} scenes are kept`);
@@ -183,6 +193,10 @@ function sanitizeHotspot(raw: unknown, sceneId: string, sceneIds: ReadonlySet<st
     if (typeof target !== "string" || !sceneIds.has(target)) return "navigation target does not exist";
     if (target === sceneId) return "navigation target is its own scene";
     hotspot.targetSceneId = target;
+    if (raw.arrivalYawDeg !== undefined) {
+      if (!finite(raw.arrivalYawDeg)) return "arrival yaw is not a number";
+      hotspot.arrivalYawDeg = normalizeView({ yawDeg: raw.arrivalYawDeg, pitchDeg: 0, fovDeg: PANORAMA_LIMITS.defaultFovDeg }).yawDeg;
+    }
   } else if (!description) {
     return "info hotspot needs a description";
   }
@@ -194,8 +208,9 @@ export function sceneById(tour: PanoramaTour, id: string): TourScene | undefined
 }
 
 /** The viewer source for a scene. */
-export function sceneSource(scene: TourScene): ViewerSource {
-  return { kind: "panorama", url: scene.imageUrl, initialView: scene.initialView };
+/** The viewer source for a scene; `compact` picks the phone-sized image where the scene has one. */
+export function sceneSource(scene: TourScene, compact = false): ViewerSource {
+  return { kind: "panorama", url: (compact && scene.compactImageUrl) || scene.imageUrl, initialView: scene.initialView };
 }
 
 /** Floors in first-appearance order, or [] when no scene has one. Scenes without a floor are grouped under "Other". */

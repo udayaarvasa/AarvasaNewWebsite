@@ -129,6 +129,8 @@ export type ProjectTourScene = {
     pitchDeg: number;
     type?: "navigation" | "info";
     targetSceneId?: string;
+    /** Navigation only: the yaw the next room opens at (see TourHotspot.arrivalYawDeg). */
+    arrivalYawDeg?: number;
     description?: string;
   }[];
 };

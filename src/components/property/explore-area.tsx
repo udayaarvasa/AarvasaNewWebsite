@@ -8,6 +8,7 @@ import {
   MODEL_OVERLAY_NOTE,
   MODEL_OVERLAY_PLACEMENT,
   MODEL_OVERLAY_UNAVAILABLE,
+  FLOOR_OVERLAY_STYLE,
   AREA_2D_UNKNOWN,
   AREA_3D_READY,
   EXPLORE_AREA_HINTS,
@@ -16,13 +17,17 @@ import {
   GOOGLE_ATTRIBUTION,
   exploreAreaCamera,
   exploreAreaMode,
+  mayAutoOpenMap,
+  AUTO_OPEN_DWELL_MS,
+  AUTO_OPEN_VISIBLE_FRACTION,
   type ExploreAreaBlocker,
-  type ExploreAreaMode,
   type VerifiedCoordinates,
   AREA_APPROXIMATE_LOCATION,
 } from "@/lib/maps/google-3d";
 import type { ProjectImmersiveMedia } from "@/lib/project-types";
 import { importMapsLibrary, keyRefusedByGoogle, keyWasRejected, loadMaps } from "@/lib/maps/loader";
+import { useFloorMapOverlay, useOptionalExplore } from "@/components/explore/explore-context";
+import { mapCameraPosition, pickFloorFromMapClick } from "@/lib/explore/floor-geometry";
 
 /**
  * Explore Area — the property's surroundings on Google's photorealistic 3D map.
@@ -119,6 +124,8 @@ export function ExploreArea({
   approximate = false,
   modelOverlay = null,
   locationNote,
+  modelOverlayText,
+  autoOpen = false,
 }: {
   name: string;
   location: string;
@@ -134,10 +141,24 @@ export function ExploreArea({
    * resolver returned, and an INTERNAL asset resolves to nothing there. The
    * authorisation lives in the resolver that produced this, not in a check here.
    */
-  modelOverlay?: (NonNullable<ProjectImmersiveMedia["mapOverlay"]> & { readonly url: string }) | null;
+  modelOverlay?: (NonNullable<ProjectImmersiveMedia["mapOverlay"]> & { readonly url: string; /** Opening camera distance for a building smaller than a tower. */ readonly openingRangeM?: number }) | null;
+  /** What the overlay is, when it is not an Aarvasa reconstruction (the lab's synthetic test building). */
+  modelOverlayText?: { label: string; note: string };
+  /**
+   * Open by itself once the panel is shown and on screen (mayAutoOpenMap).
+   * For the development lab's demonstration board only: a project page waits
+   * for the visitor's click, because every map Google initialises is billed.
+   */
+  autoOpen?: boolean;
 }) {
+  const resolved = useMemo(() => exploreAreaMode({ coordinates, apiKey }), [coordinates, apiKey]);
+  const resolvedCenter = resolved.kind === "unavailable" ? null : resolved.center;
   const [phase, setPhase] = useState<Phase>({ k: "closed" });
   const hostRef = useRef<HTMLDivElement>(null);
+  /** The whole section, watched for the lab's open-when-visible. */
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** One map per section: set by whichever of click or auto-open gets there first. */
+  const startedRef = useRef(false);
   /** Put the camera back where it opened. Set once a map has mounted. */
   const recenterRef = useRef<(() => void) | null>(null);
   /** The 3D map, kept so the overlay can be attached and detached on demand. */
@@ -200,12 +221,9 @@ export function ExploreArea({
   }, [orbiting, stopCamera]);
   useEffect(() => () => cancelAnimationFrame(animRef.current), []);
 
-  const resolved: ExploreAreaMode = useMemo(() => exploreAreaMode({ coordinates, apiKey }), [coordinates?.lat, coordinates?.lng, apiKey]);
-  const resolvedCenter = resolved.kind === "unavailable" ? null : resolved.center;
-
-  const open = useCallback(async () => {
+  /** `byVisitor`: a click, which may bring the map into view; an automatic open never scrolls. */
+  const startLoad = useCallback(async (byVisitor: boolean) => {
     if (resolved.kind === "unavailable") return;
-    setPhase({ k: "loading" });
     /* The host element has to exist before the map can be put into it. It is
        mounted from the start, hidden, rather than created by this state change:
        reading the ref in the same tick as setPhase found it null, and the click
@@ -237,7 +255,7 @@ export function ExploreArea({
            near enough that the tower reads among its neighbours. */
         const narrow = (host.clientWidth || window.innerWidth) < 560;
         const camera = modelOverlay
-          ? { range: narrow ? 360 : 460, tilt: 67, heading: base.heading, altitude: modelOverlay.baseOffsetMetres }
+          ? { range: modelOverlay.openingRangeM ? modelOverlay.openingRangeM * (narrow ? 1.3 : 1) : narrow ? 360 : 460, tilt: 67, heading: base.heading, altitude: modelOverlay.baseOffsetMetres }
           : base;
         const mapCenter = modelOverlay?.coordinates ?? resolved.center;
         const map = document.createElement("gmp-map-3d") as HTMLElement & Record<string, unknown>;
@@ -261,7 +279,7 @@ export function ExploreArea({
            The page told mobile visitors a fact about Google's data that was
            false, and that the desktop page contradicted. Visible, a settled
            frame arrives in about two seconds. */
-        map.scrollIntoView({ block: "nearest" });
+        if (byVisitor) map.scrollIntoView({ block: "nearest" });
         await waitUntilVisible(map, COVERAGE_VISIBLE_WAIT_MS);
 
         /* Coverage, discovered rather than assumed. The element emits
@@ -359,6 +377,66 @@ export function ExploreArea({
     }
   }, [resolved, name, location, modelOverlay]);
 
+  const open = useCallback(
+    (byVisitor: boolean) => {
+      if (resolved.kind === "unavailable" || startedRef.current) return;
+      startedRef.current = true;
+      setPhase({ k: "loading" });
+      void startLoad(byVisitor);
+    },
+    [resolved.kind, startLoad],
+  );
+
+  /* The lab's demonstration board opens by itself — but only once its panel is
+     actually shown and on screen for a moment. A panel behind another board tab
+     has no box, so it is never "visible" here; it opens when that tab is chosen. */
+  const autoOpenAllowed = autoOpen && resolved.kind !== "unavailable" && phase.k === "closed";
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!autoOpenAllowed || !root) return;
+    let since: number | null = null;
+    let fraction = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const panelHidden = root.offsetParent === null && getComputedStyle(root).position !== "fixed";
+      const ok = mayAutoOpenMap({
+        autoOpen: true,
+        production: process.env.NODE_ENV === "production",
+        panelHidden,
+        documentHidden: document.visibilityState !== "visible",
+        visibleFraction: fraction,
+        visibleForMs: since === null ? 0 : performance.now() - since,
+      });
+      if (ok) open(false);
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        fraction = entry?.intersectionRatio ?? 0;
+        clearTimeout(timer);
+        if (fraction >= AUTO_OPEN_VISIBLE_FRACTION) {
+          since = performance.now();
+          timer = setTimeout(check, AUTO_OPEN_DWELL_MS + 25);
+        } else {
+          since = null;
+        }
+      },
+      { threshold: [0, AUTO_OPEN_VISIBLE_FRACTION, 1] },
+    );
+    observer.observe(root);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && since !== null) {
+        clearTimeout(timer);
+        timer = setTimeout(check, AUTO_OPEN_DWELL_MS + 25);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [autoOpenAllowed, open]);
+
   /* The overlay, attached to the live 3D map and removed when switched off.
      Separate from the map's own lifecycle: the surroundings are the experience,
      and a model that cannot be placed must never take them down with it. */
@@ -405,6 +483,105 @@ export function ExploreArea({
     };
   }, [phase, modelOverlay, showModel, resolvedCenter]);
 
+  /* The floor a visitor selected, outlined on the model in the scene.
+     Additive and optional: null on every page without a released floor
+     manifest, and a failure here leaves the scene exactly as it was. Each
+     footprint is drawn twice — at the floor's base and at its top — and kept
+     visible through the model, since the model itself would hide a flat ring. */
+  const floorOverlay = useFloorMapOverlay();
+  const floorRingsRef = useRef<HTMLElement[]>([]);
+  useEffect(() => {
+    const clear = () => {
+      for (const ring of floorRingsRef.current) ring.remove();
+      floorRingsRef.current = [];
+    };
+    clear();
+    const map = mapRef.current;
+    if (!(phase.k === "ready" && phase.mode === "3d") || !map || !floorOverlay || !showModel || modelFailed) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const lib = await importMapsLibrary<{
+          Polygon3DElement: new (o: Record<string, unknown>) => HTMLElement;
+          AltitudeMode: Record<string, string>;
+        }>("maps3d");
+        if (cancelled) return;
+        for (const ring of floorOverlay.rings) {
+          const polygon = new lib.Polygon3DElement({
+            altitudeMode: lib.AltitudeMode[FLOOR_OVERLAY_STYLE.altitudeMode],
+            fillColor: FLOOR_OVERLAY_STYLE.fillColor,
+            strokeColor: FLOOR_OVERLAY_STYLE.strokeColor,
+            strokeWidth: FLOOR_OVERLAY_STYLE.strokeWidth,
+            drawsOccludedSegments: true,
+          }) as HTMLElement & { path?: unknown; outerCoordinates?: unknown };
+          // `path` replaced `outerCoordinates` in newer releases of the beta channel.
+          if ("path" in polygon) polygon.path = ring;
+          else polygon.outerCoordinates = ring;
+          polygon.setAttribute("aria-label", floorOverlay.label);
+          map.appendChild(polygon);
+          floorRingsRef.current.push(polygon);
+        }
+      } catch {
+        // The outline is an extra. The scene and the model stand without it.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      clear();
+    };
+  }, [phase, floorOverlay, showModel, modelFailed]);
+
+  /* Clicking the model in the scene selects the floor under the pointer.
+     Google's click reports where the pointer met its terrain, through the
+     model; with the camera's own position that gives the ray under the
+     pointer, which is matched against the floor bands in the building's frame
+     (pickFloorFromMapClick). A click on the ground or a neighbour selects
+     nothing. Google's scene has no hover, so this is click and tap only. */
+  const explore = useOptionalExplore();
+  const exploreRef = useRef(explore);
+  useEffect(() => {
+    exploreRef.current = explore;
+  });
+  const [mapPickHint, setMapPickHint] = useState<string | null>(null);
+  const pickable = Boolean(explore?.placement);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!(phase.k === "ready" && phase.mode === "3d") || !map || !pickable || !showModel || modelFailed) return;
+    const onClick = (event: Event) => {
+      const api = exploreRef.current;
+      const position = (event as Event & { position?: { lat: number; lng: number; altitude?: number } | null }).position;
+      type Geo = { lat: number; lng: number; altitude?: number };
+      const view = map as unknown as { center?: Geo; range?: number; tilt?: number; heading?: number; cameraPosition?: Geo | null };
+      const groundAltitude = api?.experience.mapGroundAltitudeM ?? null;
+      if (!api?.placement || !position || !view.center) return;
+      if (groundAltitude === null) {
+        // Not measured for this building: a click cannot be matched to a floor honestly.
+        setMapPickHint("Choose a floor with the buttons below to outline it here.");
+        return;
+      }
+      // Google's own camera position where it exposes one; otherwise from its centre, range, tilt and heading.
+      const reported = view.cameraPosition;
+      const camera = reported && Number.isFinite(reported.altitude)
+        ? { lat: Number(reported.lat), lng: Number(reported.lng), altitude: Number(reported.altitude) }
+        : mapCameraPosition(
+            { lat: Number(view.center.lat), lng: Number(view.center.lng), altitude: Number(view.center.altitude) || 0 },
+            Number(view.range) || 0,
+            Number(view.tilt) || 0,
+            Number(view.heading) || 0,
+          );
+      const ground = { lat: position.lat, lng: position.lng, altitude: Number(position.altitude) || 0 };
+      const hit = pickFloorFromMapClick(api.placement, api.experience.frame, api.experience.floors, camera, ground, groundAltitude);
+      if (hit?.selectable) {
+        api.dispatch({ type: "select-floor", floorId: hit.id }, "map");
+        setMapPickHint(null);
+      } else {
+        setMapPickHint(hit ? "That level cannot be explored." : null);
+      }
+    };
+    map.addEventListener("gmp-click", onClick);
+    return () => map.removeEventListener("gmp-click", onClick);
+  }, [phase, pickable, showModel, modelFailed]);
+
   // Tear the map down when the section leaves, so its tile streaming stops.
   useEffect(() => {
     const host = hostRef.current;
@@ -424,7 +601,7 @@ export function ExploreArea({
   }
 
   return (
-    <div>
+    <div ref={rootRef} data-explore-area={phase.k}>
       {phase.k === "closed" && (
         <div className="border border-rule-firm bg-paper-raised p-[var(--s-6)]">
           <p className="max-w-[56ch] text-[15px] leading-relaxed">
@@ -435,7 +612,7 @@ export function ExploreArea({
           </p>
           <button
             type="button"
-            onClick={() => void open()}
+            onClick={() => open(true)}
             aria-describedby={statusId}
             className="av-label mt-[var(--s-5)] inline-flex items-center gap-2 rounded-xs border border-burgundy bg-burgundy px-4 py-[9px] text-paper transition-opacity hover:opacity-90"
           >
@@ -448,7 +625,8 @@ export function ExploreArea({
       {/* Always mounted, so the click handler has somewhere to put the map. */}
       <div
         hidden={phase.k === "closed"}
-        className="relative aspect-[16/10] w-full overflow-hidden border border-rule-firm bg-stage"
+        data-explore-area-stage
+        className="relative aspect-[16/10] w-full overflow-hidden border border-rule-firm bg-stage max-sm:aspect-auto max-sm:h-[62svh] max-sm:min-h-[380px]"
       >
         <div ref={hostRef} className="absolute inset-0 [&>*]:h-full [&>*]:w-full" />
         {phase.k === "loading" && (
@@ -458,35 +636,15 @@ export function ExploreArea({
           </div>
         )}
         {phase.k === "ready" && phase.mode === "3d" && (
-          <div
-            role="toolbar"
-            aria-label={`Move around ${name}`}
-            className="absolute bottom-3 left-1/2 z-[2] flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/55 p-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.4)] backdrop-blur-md"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {CAMERA_MOVES.map(({ label, icon: Icon, delta }) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => moveCamera(delta)}
-                aria-label={label}
-                title={label}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/15 hover:text-white"
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </button>
-            ))}
-            <span aria-hidden="true" className="mx-1 h-5 w-px bg-white/20" />
-            <button
-              type="button"
-              onClick={toggleOrbit}
-              aria-pressed={orbiting}
-              className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold text-[var(--action-ink)] [background:var(--action)]"
-            >
-              {orbiting ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-              {orbiting ? "Stop" : "Orbit 360°"}
-            </button>
-          </div>
+          /* Over the map from a tablet up. On a phone it would be wider than the map
+             and sit on Google's own compass, so there it is a strip under the map. */
+          <CameraToolbar
+            name={name}
+            orbiting={orbiting}
+            onMove={moveCamera}
+            onOrbit={toggleOrbit}
+            className="absolute bottom-3 left-1/2 z-[2] -translate-x-1/2 max-sm:hidden"
+          />
         )}
         {phase.k === "ready" && phase.mode === "3d" && (
           <p className="pointer-events-none absolute right-3 top-3 z-[2] hidden rounded-full bg-black/45 px-3 py-1.5 text-[11px] text-white/85 backdrop-blur-md md:block">
@@ -520,6 +678,16 @@ export function ExploreArea({
         )}
       </div>
 
+      {phase.k === "ready" && phase.mode === "3d" && (
+        <CameraToolbar
+          name={name}
+          orbiting={orbiting}
+          onMove={moveCamera}
+          onOrbit={toggleOrbit}
+          className="mt-2 w-full justify-between sm:hidden"
+        />
+      )}
+
       {/* The overlay control. Only where an authorised resolver supplied a
           model, and only once a 3D scene exists to stand it in. The note is not
           dismissible: a reconstruction among Google's real buildings looks
@@ -534,10 +702,10 @@ export function ExploreArea({
               onChange={(e) => setShowModel(e.target.checked)}
               className="h-3.5 w-3.5 accent-burgundy"
             />
-            <span className="av-label text-[11px] text-stage-ink">{MODEL_OVERLAY_LABEL}</span>
+            <span className="av-label text-[11px] text-stage-ink">{modelOverlayText?.label ?? MODEL_OVERLAY_LABEL}</span>
           </label>
           <span className="av-meta text-ink-disabled">
-            {modelFailed ? MODEL_OVERLAY_UNAVAILABLE : MODEL_OVERLAY_NOTE}
+            {modelFailed ? MODEL_OVERLAY_UNAVAILABLE : (modelOverlayText?.note ?? MODEL_OVERLAY_NOTE)}
           </span>
         </div>
       )}
@@ -546,6 +714,18 @@ export function ExploreArea({
         <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-stage-muted">
           <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {locationNote ?? AREA_APPROXIMATE_LOCATION}
+        </p>
+      )}
+      {pickable && phase.k === "ready" && phase.mode === "3d" && showModel && !modelFailed && (
+        <p className="av-meta mt-2 text-stage-muted" aria-live="polite">
+          {mapPickHint ??
+            (explore?.experience.mapGroundAltitudeM === null
+              ? floorOverlay
+                ? `${floorOverlay.label} is outlined on the model.`
+                : "Choose a floor with the buttons below to outline it here."
+              : floorOverlay
+                ? `${floorOverlay.label} is outlined on the model. Click another floor to change it.`
+                : "Click a floor on the model to select it.")}
         </p>
       )}
       <p id={statusId} aria-live="polite" className="av-meta mt-2 text-ink-disabled">
@@ -557,6 +737,54 @@ export function ExploreArea({
             ? "Loading the area map."
             : GOOGLE_ATTRIBUTION}
       </p>
+    </div>
+  );
+}
+
+/** Turn, tilt, zoom and orbit buttons for the 3D map. */
+function CameraToolbar({
+  name,
+  orbiting,
+  onMove,
+  onOrbit,
+  className,
+}: {
+  name: string;
+  orbiting: boolean;
+  onMove: (delta: (typeof CAMERA_MOVES)[number]["delta"]) => void;
+  onOrbit: () => void;
+  className: string;
+}) {
+  return (
+    <div
+      role="toolbar"
+      aria-label={`Move around ${name}`}
+      className={`flex items-center gap-1 rounded-full border border-white/15 bg-black/55 p-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.4)] backdrop-blur-md max-sm:bg-black/80 ${className}`}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {CAMERA_MOVES.map(({ label, icon: Icon, delta }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => onMove(delta)}
+          aria-label={label}
+          title={label}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/85 transition-colors hover:bg-white/15 hover:text-white max-[359px]:h-8 max-[359px]:w-8"
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ))}
+      <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/20 max-sm:mx-0" />
+      <button
+        type="button"
+        onClick={onOrbit}
+        aria-pressed={orbiting}
+        aria-label={orbiting ? "Stop orbiting" : "Orbit 360°"}
+        className="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold text-[var(--action-ink)] [background:var(--action)] max-sm:px-2.5"
+      >
+        {orbiting ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+        <span className="max-sm:sr-only">{orbiting ? "Stop" : "Orbit 360°"}</span>
+      </button>
     </div>
   );
 }

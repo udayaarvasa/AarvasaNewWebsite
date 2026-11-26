@@ -60,6 +60,12 @@ export type Aarvasa3DViewerProps = {
   overlay?: (engine: ViewerEngine, status: ViewerStatus) => React.ReactNode;
   /** Replaces the load button's text (default "Load 3D view", "Open 360° view" or "Open 3D scan"). */
   loadLabel?: string;
+  /**
+   * What the full-screen button puts into full screen. Absent: the viewer
+   * itself. A page that keeps controls beside the viewer (the floor explorer's
+   * panel) passes the element holding both, so full screen keeps them.
+   */
+  fullscreenTarget?: React.RefObject<HTMLElement | null>;
 };
 
 type Phase =
@@ -88,6 +94,7 @@ export function Aarvasa3DViewer({
   onStatusChange,
   overlay,
   loadLabel,
+  fullscreenTarget,
 }: Aarvasa3DViewerProps) {
   const viewerId = useId();
   const containerRef = useRef<HTMLElement>(null);
@@ -108,7 +115,10 @@ export function Aarvasa3DViewer({
   const canFullscreen = useSyncExternalStore(subscribeNever, isFullscreenSupported, () => false);
   const isFullscreen = useSyncExternalStore(
     subscribeFullscreen,
-    () => document.fullscreenElement?.getAttribute("data-viewer-id") === viewerId,
+    () => {
+      const element = document.fullscreenElement;
+      return element !== null && (element === fullscreenTarget?.current || element.getAttribute("data-viewer-id") === viewerId);
+    },
     () => false,
   );
 
@@ -257,7 +267,7 @@ export function Aarvasa3DViewer({
     if (document.fullscreenElement) {
       void document.exitFullscreen();
     } else {
-      containerRef.current?.requestFullscreen().catch(() => {});
+      (fullscreenTarget?.current ?? containerRef.current)?.requestFullscreen().catch(() => {});
     }
   };
 
@@ -286,7 +296,15 @@ export function Aarvasa3DViewer({
       )}
     >
       {/* The engine appends and removes its own canvas here. */}
-      <div ref={hostRef} className="absolute inset-0" />
+      {/* While the next source loads, the current one dims and softens, then the new one
+          comes up clear: a room change reads as a move rather than a cut. */}
+      <div
+        ref={hostRef}
+        className={cn(
+          "absolute inset-0 transition-[opacity,filter] duration-300 ease-out motion-reduce:transition-none",
+          switching && "opacity-60 blur-[2px] motion-reduce:opacity-100 motion-reduce:blur-none",
+        )}
+      />
 
       {poster && status !== "ready" && (
         // Already optimised by the media pipeline, so it bypasses the image optimiser.
@@ -328,11 +346,13 @@ export function Aarvasa3DViewer({
               aria-valuenow={progress.fraction === null ? undefined : Math.round(progress.fraction * 100)}
               aria-valuetext={progressText(progress)}
             >
-              {progress.fraction !== null && (
-                <div className="h-1 overflow-hidden rounded-full bg-foreground/15">
+              <div className="h-1 overflow-hidden rounded-full bg-foreground/15">
+                {progress.fraction !== null ? (
                   <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.round(progress.fraction * 100)}%` }} />
-                </div>
-              )}
+                ) : (
+                  <div className="h-full w-1/3 animate-pulse rounded-full bg-accent" />
+                )}
+              </div>
               <p className="mt-1 text-center text-[11px] tabular-nums text-muted-foreground">{progressText(progress)}</p>
             </div>
           )}
@@ -492,6 +512,7 @@ function Panel({
 }) {
   return (
     <div
+      data-viewer-panel
       className={cn(
         "absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center",
         overPoster ? "bg-background/45" : translucent ? "bg-background/60 backdrop-blur-sm" : "bg-background",

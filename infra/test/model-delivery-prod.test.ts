@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
-import { ModelDeliveryProdStack, PROD_MODEL_READ_ORIGINS } from "../src/stacks/model-delivery-prod-stack";
+import { ModelDeliveryProdStack, PROD_MODEL_READ_ORIGINS, validateReviewOrigins } from "../src/stacks/model-delivery-prod-stack";
 
 const app = new App();
 const stack = new ModelDeliveryProdStack(app, "ModelsProdTest", {
@@ -62,5 +62,39 @@ describe("production model delivery", () => {
     const origin = (dist.DistributionConfig as { Origins: Array<Record<string, unknown>> }).Origins[0];
     assert.ok(origin.OriginAccessControlId);
     assert.ok(!(origin.S3OriginConfig as { OriginAccessIdentity?: string } | undefined)?.OriginAccessIdentity);
+  });
+});
+
+describe("staging review origins on production model delivery", () => {
+  const REVIEW = "https://review-branch.example0app.amplifyapp.com";
+  const synth = (reviewReadOrigins?: string[]) => {
+    const a = new App();
+    const s = new ModelDeliveryProdStack(a, "ModelsProdReview", { env: { account: "123456789012", region: "ap-south-1" }, namePrefix: "aarvasa-models-prod", reviewReadOrigins });
+    return Template.fromStack(s).toJSON() as { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }> };
+  };
+  const props = (tpl: ReturnType<typeof synth>, type: string) => Object.values(tpl.Resources).filter((r) => r.Type === type).map((r) => r.Properties);
+
+  it("changes nothing unless a review origin is named", () => {
+    // Identical to the template the existing tests check, which matches what is deployed.
+    assert.deepEqual(synth(), t);
+    assert.deepEqual(synth([]), t);
+  });
+
+  it("adds a named review origin to both the CORS policy and the preflight function, after production's", () => {
+    const tpl = synth([REVIEW]);
+    const [headers] = props(tpl, "AWS::CloudFront::ResponseHeadersPolicy");
+    const cors = (headers.ResponseHeadersPolicyConfig as { CorsConfig: Record<string, { Items: string[] }> }).CorsConfig;
+    assert.deepEqual(cors.AccessControlAllowOrigins.Items, [...PROD_MODEL_READ_ORIGINS, REVIEW]);
+    const [fn] = props(tpl, "AWS::CloudFront::Function");
+    assert.ok(String(fn.FunctionCode).includes(REVIEW));
+    assert.ok(String(fn.FunctionCode).includes("https://www.aarvasa.com"));
+  });
+
+  it("refuses wildcards, http, localhost, ports, paths, duplicates of production and long lists", () => {
+    for (const bad of ["https://*.amplifyapp.com", "http://staging.aarvasa.com", "http://localhost:3000", "https://staging.aarvasa.com:8443", "https://staging.aarvasa.com/", "https://Staging.aarvasa.com", "https://aarvasa.com"]) {
+      assert.throws(() => validateReviewOrigins([bad]), /Invalid review origin|already a production origin/, bad);
+    }
+    assert.throws(() => validateReviewOrigins([REVIEW, "https://a.example.com", "https://b.example.com"]));
+    assert.deepEqual(validateReviewOrigins([REVIEW]), [REVIEW]);
   });
 });

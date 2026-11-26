@@ -1,14 +1,21 @@
 import {
   AppBase,
   AppOptions,
+  BLEND_NONE,
+  BLEND_NORMAL,
   CameraComponentSystem,
   Color,
   ContainerHandler,
   Entity,
+  LAYERID_SKYBOX,
   LightComponentSystem,
   RenderComponentSystem,
   RESOLUTION_AUTO,
+  SHADOW_PCF5_32F,
+  StandardMaterial,
   TextureHandler,
+  TONEMAP_ACES,
+  TONEMAP_NEUTRAL,
   Vec3,
   WebglGraphicsDevice,
 } from "playcanvas";
@@ -17,11 +24,13 @@ import { LoadGate } from "../load-gate";
 import { RenderDemand } from "../render-demand";
 import { MEDIA_CDN_ORIGIN, PUBLIC_MODEL_ORIGIN } from "../media-origin";
 import { resolveModelUrl, resolvePanoramaUrl, resolveSplatUrl } from "../source";
-import type { RGB, ViewerEngine, ViewerEngineOptions, ViewerLighting, ViewerSource, ViewerTheme, ViewerXrStart } from "../types";
+import type { RGB, ViewerEngine, ViewerEngineOptions, ViewerFloorLayer, ViewerLighting, ViewerMaterialLook, ViewerSource, ViewerTheme, ViewerXrStart } from "../types";
+import { shouldReframe } from "./framing";
 import { directionFor } from "./look-controls";
 import { loadModel } from "./model-loader";
 import { loadPanorama } from "./panorama";
 import { createProceduralScene } from "./procedural-scene";
+import type { FloorLayerRuntime } from "./floor-layer";
 import type { SceneContent, ViewerControls } from "./scene-content";
 import type { XrRuntime } from "./xr";
 
@@ -96,17 +105,39 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
   app.root.addChild(camera);
 
   const lit = options.lighting ?? STANDARD_LIGHTING;
+  if (lit.toneMapping && camera.camera) camera.camera.toneMapping = lit.toneMapping === "aces" ? TONEMAP_ACES : TONEMAP_NEUTRAL;
   const light = new Entity("key-light");
   light.addComponent("light", {
     type: "directional",
     intensity: lit.intensity,
     ...(lit.shadows
-      ? { castShadows: true, shadowDistance: 60, shadowResolution: 2048, shadowBias: 0.25, normalOffsetBias: 0.05 }
+      ? { castShadows: true, shadowDistance: 60, shadowResolution: 4096, shadowType: SHADOW_PCF5_32F, shadowBias: 0.02, normalOffsetBias: 0.02 }
       : {}),
   });
   light.setEulerAngles(lit.keyPitchDeg, lit.keyYawDeg, 0);
   app.root.addChild(light);
   app.scene.ambientLight = new Color(lit.ambient, lit.ambient, lit.ambient);
+
+  // Optional generated daylight sky: reflections for glass and glossy surfaces,
+  // and soft sky light. Never drawn as a backdrop, so the skybox layer is
+  // removed from the camera and the theme's clear colour stays the background.
+  let environment: { destroy: () => void } | null = null;
+  if (lit.environment) {
+    const palette = lit.environment;
+    void import("./environment")
+      .then(({ createDaylightEnvironment }) => {
+        if (destroyed) return;
+        const created = createDaylightEnvironment(device, palette);
+        environment = created;
+        app.scene.envAtlas = created.atlas;
+        app.scene.skyboxIntensity = lit.environmentIntensity ?? 0.85;
+        if (camera.camera) camera.camera.layers = camera.camera.layers.filter((id) => id !== LAYERID_SKYBOX);
+        requestFrame();
+      })
+      .catch(() => {
+        // Lighting without reflections is still a correct picture.
+      });
+  }
 
   // ── Render loop ──────────────────────────────────────────────────────────
   // PlayCanvas re-schedules requestAnimationFrame every tick for as long as the
@@ -171,6 +202,18 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
 
   const resizeObserver = new ResizeObserver(() => {
     app.updateCanvasSize();
+    /* The opening view depends on the viewer's width class (framing.ts). If the model
+       arrived before the viewer was laid out, or the viewer has since crossed the
+       threshold, frame again — unless the visitor has already moved the camera. */
+    if (content?.kind === "object" && controls && controls.framedFor !== undefined) {
+      const reframe = shouldReframe({
+        framedFor: controls.framedFor,
+        settled: controls.framingSettled ?? true,
+        nowWidthPx: canvas.clientWidth || host.clientWidth,
+        interacted: controls.interacted ?? false,
+      });
+      if (reframe) frameContent(content);
+    }
     requestFrame();
   });
   resizeObserver.observe(host);
@@ -181,8 +224,157 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
   // A newer source makes any in-flight load obsolete: its download is aborted and its result discarded.
   const loads = new LoadGate();
 
+  // ── Floors ───────────────────────────────────────────────────────────────
+  // An optional layer over a building model. Requested data is kept so the
+  // layer comes back when the model is reloaded; the runtime (and its code)
+  // exists only while a model is on screen and a layer has been asked for.
+  let floorData: ViewerFloorLayer | null = null;
+  let floorLayer: FloorLayerRuntime | null = null;
+  let floorState: { hoverId: string | null; selectedId: string | null } = { hoverId: null, selectedId: null };
+  let floorBuild = 0;
+
+  const detachFloorLayer = () => {
+    floorBuild++;
+    floorLayer?.destroy();
+    floorLayer = null;
+  };
+
+  const attachFloorLayer = () => {
+    detachFloorLayer();
+    if (!floorData || content?.kind !== "object") return;
+    const build = floorBuild;
+    const data = floorData;
+    // Separate chunk: only projects with a floor manifest ever download it.
+    void import("./floor-layer").then(({ FloorLayerRuntime }) => {
+      // Superseded by a newer layer, a different source, or teardown.
+      if (destroyed || build !== floorBuild || content?.kind !== "object") return;
+      floorLayer = new FloorLayerRuntime(app, data, theme.accent);
+      floorLayer.setState(floorState);
+      requestFrame();
+    });
+  };
+
+  // ── Material looks ───────────────────────────────────────────────────────
+  // Runtime-only adjustments to a model's own materials, by name. The values a
+  // look replaces are kept, so clearing the looks restores the file exactly.
+  type MaterialLike = {
+    name: string;
+    opacity: number;
+    metalness: number;
+    gloss: number;
+    useMetalness: boolean;
+    blendType: number;
+    depthWrite: boolean;
+    update(): void;
+  };
+  let looks: readonly ViewerMaterialLook[] | null = null;
+  const originals = new Map<MaterialLike, Omit<MaterialLike, "name" | "update">>();
+  const modelMaterials = (): MaterialLike[] => {
+    if (content?.kind !== "object") return [];
+    const found = new Set<MaterialLike>();
+    for (const component of content.root.findComponents("render")) {
+      for (const instance of (component as unknown as { meshInstances: { material: MaterialLike }[] }).meshInstances) found.add(instance.material);
+    }
+    return [...found];
+  };
+  const applyLooks = () => {
+    for (const [material, saved] of originals) {
+      Object.assign(material, saved);
+      material.update();
+    }
+    originals.clear();
+    if (!looks || looks.length === 0) return;
+    for (const material of modelMaterials()) {
+      const look = looks.find((l) => l.material === material.name);
+      if (!look) continue;
+      originals.set(material, {
+        opacity: material.opacity,
+        metalness: material.metalness,
+        gloss: material.gloss,
+        useMetalness: material.useMetalness,
+        blendType: material.blendType,
+        depthWrite: material.depthWrite,
+      });
+      const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+      if (look.metalness !== undefined || look.roughness !== undefined) material.useMetalness = true;
+      if (look.metalness !== undefined) material.metalness = clamp01(look.metalness);
+      if (look.roughness !== undefined) material.gloss = 1 - clamp01(look.roughness);
+      if (look.opacity !== undefined) {
+        material.opacity = clamp01(look.opacity);
+        material.blendType = material.opacity < 1 ? BLEND_NORMAL : BLEND_NONE;
+        material.depthWrite = material.opacity >= 1;
+      }
+      material.update();
+    }
+  };
+
+  // ── Ground ───────────────────────────────────────────────────────────────
+  // Optional (lighting.ground): a plain plane at the foot of a model, sized
+  // from its bounds, only so its shadow has somewhere to fall. Drawn in a
+  // shade of the page background so it reads as the floor of the stage.
+  let ground: { entity: Entity; material: StandardMaterial } | null = null;
+  const groundColor = ([r, g, b]: RGB) => {
+    const k = (r + g + b) / 3 > 0.5 ? 0.9 : 1.35;
+    return new Color(Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k));
+  };
+  const removeGround = () => {
+    ground?.entity.destroy();
+    ground?.material.destroy();
+    ground = null;
+  };
+  const addGround = (next: SceneContent) => {
+    removeGround();
+    if (!lit.ground || !lit.shadows || next.kind !== "object") return;
+    const { center, radius, minY } = next.bounds();
+    const bottom = minY ?? next.root.findComponents("render").reduce((low, component) => {
+      const meshes = (component as unknown as { meshInstances: { aabb: { getMin(): Vec3 } }[] }).meshInstances;
+      return Math.min(low, ...meshes.map((m) => m.aabb.getMin().y));
+    }, Infinity);
+    const material = new StandardMaterial();
+    material.diffuse = groundColor(theme.background);
+    material.useMetalness = true;
+    material.metalness = 0;
+    material.gloss = 0.1;
+    material.update();
+    const entity = new Entity("ground");
+    entity.addComponent("render", { type: "plane", material, castShadows: false, receiveShadows: true });
+    // A hair below the model's base, so the two never fight for the same depth.
+    entity.setLocalPosition(center.x, (Number.isFinite(bottom) ? bottom : center.y - radius) - radius * 1e-3, center.z);
+    entity.setLocalScale(radius * 10, 1, radius * 10);
+    app.root.addChild(entity);
+    ground = { entity, material };
+    // Shadows sized to this model rather than to the engine's generic defaults:
+    // they cover the whole model from its farthest orbit, the depth bias is
+    // PlayCanvas's own default (the lab's 0.25 lifts a tower's shadow clean off
+    // the podium), and the normal offset scales with the model.
+    if (light.light) {
+      light.light.shadowDistance = radius * 12;
+      light.light.shadowResolution = 4096;
+      light.light.shadowBias = 0.02;
+      light.light.normalOffsetBias = radius * 0.003;
+      light.light.shadowType = SHADOW_PCF5_32F;
+    }
+  };
+
+  /** Make (or remake) the content's controls, which also sets its opening camera. */
+  const frameContent = (target: SceneContent) => {
+    controls?.destroy();
+    controls = target.createControls(camera, canvas, requestFrame);
+    controls.setMotion(motion.autoRotate, motion.reducedMotion);
+    // Diagnostics only: the opening pose, read by tools/visual-qa to check framing is repeatable.
+    const home = (controls as ViewerControls & { state?: { yawDeg: number; pitchDeg: number; distance: number; target: number[] } }).state;
+    if (home) {
+      canvas.dataset.cameraHome = [home.yawDeg, home.pitchDeg, home.distance, ...home.target].map((v) => v.toFixed(3)).join(",");
+      canvas.dataset.framedFor = controls.framedFor ?? "";
+    } else {
+      delete canvas.dataset.cameraHome;
+      delete canvas.dataset.framedFor;
+    }
+  };
+
   // Only one piece of content (and so one panorama texture) is resident at a time.
   const show = (next: SceneContent) => {
+    detachFloorLayer();
     content?.destroy();
     controls?.destroy();
     content = next;
@@ -195,13 +387,19 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
       camera.camera.farClip = FAR_CLIP;
     }
     demand.contentShown(next.settleMs ?? 0, performance.now());
-    controls = next.createControls(camera, canvas, requestFrame);
-    controls.setMotion(motion.autoRotate, motion.reducedMotion);
+    frameContent(next);
+    addGround(next);
+    // A new model's materials are fresh from its file: nothing to restore, only to apply.
+    originals.clear();
+    applyLooks();
+    attachFloorLayer();
     requestFrame();
   };
 
   const projected = new Vec3();
   const direction = new Vec3();
+  const rayNear = new Vec3();
+  const rayFar = new Vec3();
 
   // start() runs system initialisation and schedules the first tick.
   setLoopState("running");
@@ -263,6 +461,11 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
       theme = next;
       if (camera.camera) camera.camera.clearColor = toColor(next.background);
       content?.applyTheme(next);
+      floorLayer?.setAccent(next.accent);
+      if (ground) {
+        ground.material.diffuse = groundColor(next.background);
+        ground.material.update();
+      }
       requestFrame();
     },
 
@@ -306,6 +509,61 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
       direction.mulScalar(PROJECT_DISTANCE);
       camera.camera.worldToScreen(direction, projected);
       return { x: projected.x, y: projected.y };
+    },
+
+    setFloorLayer(layer: ViewerFloorLayer | null) {
+      if (destroyed) return;
+      floorData = layer && layer.volumes.length > 0 ? layer : null;
+      attachFloorLayer();
+      requestFrame();
+    },
+
+    pickFloor(x: number, y: number) {
+      // No picking inside an XR session: the model is transformed and the camera is the headset's.
+      if (destroyed || xrActive || !floorLayer || !camera.camera || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+      camera.camera.screenToWorld(x, y, camera.camera.nearClip, rayNear);
+      camera.camera.screenToWorld(x, y, camera.camera.farClip, rayFar);
+      const hit = floorLayer.pick({
+        origin: [rayNear.x, rayNear.y, rayNear.z],
+        direction: [rayFar.x - rayNear.x, rayFar.y - rayNear.y, rayFar.z - rayNear.z],
+      });
+      return hit ? { id: hit.id, selectable: hit.selectable } : null;
+    },
+
+    setFloorHighlight(state: { hoverId: string | null; selectedId: string | null }) {
+      if (destroyed) return;
+      if (state.hoverId === floorState.hoverId && state.selectedId === floorState.selectedId) return;
+      floorState = { hoverId: state.hoverId, selectedId: state.selectedId };
+      floorLayer?.setState(floorState);
+      requestFrame();
+    },
+
+    setMaterialLooks(next: readonly ViewerMaterialLook[] | null) {
+      if (destroyed) return;
+      looks = next && next.length > 0 ? next : null;
+      applyLooks();
+      requestFrame();
+    },
+
+    focusFloor(id: string | null) {
+      if (destroyed || content?.kind !== "object" || !controls) return;
+      const volume = id ? floorData?.volumes.find((v) => v.id === id) : undefined;
+      if (!volume || !controls.focus) {
+        controls.reset();
+        requestFrame();
+        return;
+      }
+      const xs = volume.footprints.flatMap((ring) => ring.map((p) => p[0]));
+      const zs = volume.footprints.flatMap((ring) => ring.map((p) => p[1]));
+      const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      const centre = new Vec3((minX + maxX) / 2, (volume.y0 + volume.y1) / 2, (minZ + maxZ) / 2);
+      // Far enough that the whole floor plate fits the view with a margin, whichever side it is seen from.
+      const halfSpan = Math.hypot(maxX - minX, maxZ - minZ) / 2;
+      const fov = ((camera.camera?.fov ?? OBJECT_FOV) * Math.PI) / 180;
+      const aspect = canvas.clientWidth > 0 && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 16 / 9;
+      const fit = halfSpan / Math.tan(fov / 2) / Math.min(1, aspect);
+      controls.focus(centre, fit * 1.15);
+      requestFrame();
     },
 
     async prepareXr() {
@@ -390,6 +648,11 @@ export function createViewerEngine(host: HTMLElement, options: ViewerEngineOptio
       viewListeners.clear();
       resizeObserver.disconnect();
       controls?.destroy();
+      detachFloorLayer();
+      removeGround();
+      originals.clear();
+      environment?.destroy();
+      environment = null;
       content?.destroy();
       content = null;
       stopLoop();

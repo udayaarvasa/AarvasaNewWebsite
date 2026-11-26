@@ -1,6 +1,6 @@
 import type { Project, ProjectTourScene } from "../project-types";
 import { MEDIA_CDN_ORIGIN } from "./media-origin";
-import { isPanoramaFixture, PANORAMA_FIXTURES, panoramaFixtureUrl } from "./panorama-fixtures";
+import { isPanoramaFixture, panoramaFixtureAlt, panoramaFixtureUrl } from "./panorama-fixtures";
 import type { PublishedPanorama } from "./published-panoramas";
 import { DEFAULT_PANORAMA_VIEW, sanitizeTour, type SanitizedTour } from "./tour";
 
@@ -76,7 +76,7 @@ function sceneImage(
   if (image.source === "fixture") {
     if (production) return "test fixtures are not shown in production";
     if (!isPanoramaFixture(image.fixture)) return "unknown fixture";
-    const alt = `${PANORAMA_FIXTURES[image.fixture].name}: a generated 360° test grid with compass headings, not a real place.`;
+    const alt = panoramaFixtureAlt(image.fixture);
     return { url: panoramaFixtureUrl(image.fixture), alt, initialView: null };
   }
   if (image.source === "published") {

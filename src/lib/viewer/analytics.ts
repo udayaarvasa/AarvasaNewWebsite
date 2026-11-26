@@ -28,6 +28,9 @@ export const VIEWER_EVENTS = [
   "vr_started",
   "vr_error",
   "xr_exit",
+  "floor_selected",
+  "unit_selected",
+  "unit_view_opened",
 ] as const;
 
 export type ViewerEventName = (typeof VIEWER_EVENTS)[number];
@@ -41,8 +44,13 @@ export type ViewerEventProps = {
   toSceneId?: string;
   hotspotId?: string;
   hotspotType?: "navigation" | "info";
-  /** How navigation happened. */
-  via?: "hotspot" | "selector";
+  /** Building explorer: ids from the project's floor manifest. */
+  floorId?: string;
+  unitId?: string;
+  /** How navigation or selection happened. */
+  via?: "hotspot" | "selector" | "model" | "list" | "plan" | "map";
+  /** Building explorer: which view of a unit was opened. */
+  unitView?: "tour" | "dollhouse";
   /** A coarse, fixed error category; never an error message. */
   errorKind?: "load" | "unsupported" | "context-lost" | "missing-target" | "too-large" | "denied" | "failed" | "lost";
   /** XR only: which immersive mode, and how a session ended. */
@@ -60,12 +68,13 @@ const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const ENUMS: Partial<Record<keyof ViewerEventProps, readonly string[]>> = {
   mode: ["model", "panorama", "splat"],
   hotspotType: ["navigation", "info"],
-  via: ["hotspot", "selector"],
+  via: ["hotspot", "selector", "model", "list", "plan", "map"],
+  unitView: ["tour", "dollhouse"],
   errorKind: ["load", "unsupported", "context-lost", "missing-target", "too-large", "denied", "failed", "lost"],
   xrMode: ["ar", "vr"],
   exitReason: ["user", "session-ended", "error"],
 };
-const ID_KEYS = ["project", "sceneId", "fromSceneId", "toSceneId", "hotspotId"] as const;
+const ID_KEYS = ["project", "sceneId", "fromSceneId", "toSceneId", "hotspotId", "floorId", "unitId"] as const;
 
 /** Returns the event with only allow-listed, well-formed properties, or null for an unknown event name. */
 export function sanitizeViewerEvent(name: string, props: Record<string, unknown> = {}): ViewerEvent | null {

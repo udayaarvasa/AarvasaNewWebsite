@@ -9,6 +9,11 @@ import { MODEL_DELIVERY_PROD_STACK_ID, ModelDeliveryProdStack } from "../src/sta
  * an operator deploys it after review, as with the DEV stacks:
  *
  *   npx cdk --app "node dist/infra/bin/aarvasa-models-prod.js" deploy AarvasaModelsProd-Delivery -c aarvasa:accountId=<account id>
+ *
+ * A staging review may add up to two exact https origins for its duration, and
+ * a later deploy without the parameter removes them again:
+ *
+ *   ... -c aarvasa:reviewReadOrigins=https://<staging-branch>.<amplify-app-id>.amplifyapp.com
  */
 const app = new App();
 
@@ -21,12 +26,16 @@ if (detected && accountId && detected !== accountId) {
   throw new Error(`Refusing to continue: credentials are for account ${detected}, but aarvasa:accountId is ${accountId}.`);
 }
 
+const reviewRaw = app.node.tryGetContext("aarvasa:reviewReadOrigins") as string | undefined;
+const reviewReadOrigins = reviewRaw ? reviewRaw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+
 const stack = new ModelDeliveryProdStack(app, MODEL_DELIVERY_PROD_STACK_ID, {
   env: { account: accountId, region: "ap-south-1" },
   synthesizer: new LegacyStackSynthesizer(),
   description: "Aarvasa approved public building models (production): private S3 bucket and CloudFront",
   terminationProtection: true,
   namePrefix: "aarvasa-models-prod",
+  reviewReadOrigins,
 });
 
 Tags.of(app).add("Project", "aarvasa");

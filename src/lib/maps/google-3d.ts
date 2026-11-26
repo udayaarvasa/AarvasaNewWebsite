@@ -274,6 +274,23 @@ export const MODEL_OVERLAY_PLACEMENT = {
   orientation: { heading: 0, tilt: 270, roll: 0 },
 } as const;
 
+/**
+ * How a selected floor is outlined on the model in the 3D scene: a ring per
+ * footprint at the floor's base and at its top, heights measured from the
+ * ground like the model itself.
+ *
+ * Burgundy, not the gold the viewer uses: checked against the live HOLM scene
+ * on 18 November 2026, a pale outline vanished into the cream facade and the
+ * sand around it from the opening camera, while a saturated dark red reads
+ * against both.
+ */
+export const FLOOR_OVERLAY_STYLE = {
+  altitudeMode: "RELATIVE_TO_GROUND",
+  fillColor: "rgba(155, 20, 36, 0.32)",
+  strokeColor: "#b3122a",
+  strokeWidth: 4,
+} as const;
+
 /** Half the model's own height, in metres: what lifts its base onto the ground. */
 export const REEF_996_BASE_OFFSET_M = 43.97;
 
@@ -302,3 +319,39 @@ export const MODEL_OVERLAY_UNAVAILABLE = "Property model unavailable.";
  */
 export const EXPLORE_AREA_NOTE =
   "Surroundings are Google's photorealistic imagery of the area as it was last captured. Buildings under construction may not appear, and this is not a model of the property itself.";
+
+/**
+ * When the 3D map may start without a click.
+ *
+ * Every 3D map Google initialises is a billed map load, and it streams tiles
+ * from that moment. A project page therefore never starts one by itself: the
+ * visitor presses "Open the 3D view". Opening on mount was tried (a2de0e8) and
+ * measured at 124–375 tile requests and a scroll jump of up to 1,090 px on a
+ * page nobody had touched, including for a surroundings panel that was hidden
+ * behind another tab.
+ *
+ * Only the development lab's demonstration board opens by itself, and only once
+ * its panel is shown and properly on screen for a moment: a panel behind another
+ * tab, below the fold or in a background tab starts nothing. Production builds
+ * never auto-open, whoever asks.
+ */
+export const AUTO_OPEN_VISIBLE_FRACTION = 0.35;
+export const AUTO_OPEN_DWELL_MS = 600;
+
+export function mayAutoOpenMap(input: {
+  /** The caller asked for it (the lab's demo board). */
+  readonly autoOpen: boolean;
+  readonly production: boolean;
+  /** The panel, or one of its ancestors, is hidden — e.g. another board tab is showing. */
+  readonly panelHidden: boolean;
+  /** document.visibilityState !== "visible". */
+  readonly documentHidden: boolean;
+  /** How much of the closed panel is inside the viewport, 0–1. */
+  readonly visibleFraction: number;
+  /** How long it has stayed at least that visible. */
+  readonly visibleForMs: number;
+}): boolean {
+  if (!input.autoOpen || input.production) return false;
+  if (input.panelHidden || input.documentHidden) return false;
+  return input.visibleFraction >= AUTO_OPEN_VISIBLE_FRACTION && input.visibleForMs >= AUTO_OPEN_DWELL_MS;
+}

@@ -3,6 +3,9 @@
     "target": "ES2022",
     "module": "commonjs",
     "moduleResolution": "node",
+    // The app's shared modules import siblings with a .ts extension so Node can run its tests by
+    // type stripping; this accepts those imports and rewrites them to .js in dist/.
+    "rewriteRelativeImportExtensions": true,
     "lib": ["ES2022"],
     "types": ["node"],
     "rootDir": "..",

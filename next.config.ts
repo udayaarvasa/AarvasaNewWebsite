@@ -44,6 +44,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   // Framework and version disclosure serves no one but an attacker fingerprinting
   // the stack for known advisories.
   poweredByHeader: false,
@@ -51,6 +52,11 @@ const nextConfig: NextConfig = {
      database privately (Dockerfile, docs/private-database-runbook.md). Off unless
      asked for, so the Amplify build is unchanged. */
   ...(process.env.NEXT_OUTPUT === "standalone" ? { output: "standalone" as const } : {}),
+  // Lab files are read from disk only in development. A production server
+  // trace must never package a developer's local renders or staging outputs.
+  outputFileTracingExcludes: {
+    "/labs/**": ["./media-pilot/.staging/**/*", "./public/**/*", "./.env*"],
+  },
   images: {
     remotePatterns: [
       {

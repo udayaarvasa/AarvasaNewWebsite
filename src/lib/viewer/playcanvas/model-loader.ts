@@ -1,16 +1,9 @@
-import { BoundingBox, type AppBase, type Asset, type ContainerResource, type RenderComponent } from "playcanvas";
+import { BoundingBox, type AppBase, type Asset, type ContainerResource, type RenderComponent, type StandardMaterial } from "playcanvas";
 import { OrbitControls } from "./orbit-controls";
+import { measureViewerWidth, openingView } from "./framing";
 import type { SceneContent } from "./scene-content";
 import type { LoadProgress, ModelView } from "../types";
 
-/**
- * Below this viewer width, in CSS pixels, a model opens on its mobile view.
- *
- * Chosen so a phone takes it and a tablet does not: at 375 px the viewer is
- * about 343 px wide, and at the 768 px breakpoint it is about 720 px. The
- * threshold sits between them with room on both sides.
- */
-const NARROW_VIEWER_PX = 560;
 
 // Asset.resource is typed as `object`, and the GLB parser's resource class does
 // not extend ContainerResource, so check the shape rather than use instanceof.
@@ -41,19 +34,23 @@ async function fetchWithProgress(url: string, onProgress: (p: LoadProgress) => v
   const res = await fetch(url, { mode: "cors", credentials: "omit", signal });
   if (!res.ok || !res.body) throw new Error(`Model failed to load: ${url} (${res.status})`);
   const total = Number(res.headers.get("content-length")) || 0;
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
   let received = 0;
+  let lastUpdate = performance.now();
   onProgress({ fraction: total ? 0 : null, bytes: 0 });
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    received += value.byteLength;
-    onProgress({ fraction: total ? Math.min(1, received / total) : null, bytes: received });
-  }
+  const stream = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      const now = performance.now();
+      if (now - lastUpdate >= 100) {
+        onProgress({ fraction: total ? Math.min(1, received / total) : null, bytes: received });
+        lastUpdate = now;
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+  const blob = await new Response(stream, { headers: { "Content-Type": "model/gltf-binary" } }).blob();
   onProgress({ fraction: 1, bytes: received });
-  return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: "model/gltf-binary" }));
+  return URL.createObjectURL(blob);
 }
 
 export async function loadModel(
@@ -98,35 +95,64 @@ function instantiate(
         reject(new Error(`Not a glTF container: ${url}`));
         return;
       }
-      const root = resource.instantiateRenderEntity();
+      // Casting costs nothing unless the scene's light casts shadows (explorer lighting does).
+      const root = resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+      // A baked ambient-occlusion map (glTF occlusionTexture) darkens only ambient and sky light by
+      // default. Corners and contact shadows are baked for all light, so let it occlude the key light too.
+      for (const component of root.findComponents("render") as RenderComponent[]) {
+        for (const instance of component.meshInstances) {
+          const material = instance.material as StandardMaterial;
+          if (material.aoMap && !material.occludeDirect) {
+            material.occludeDirect = true;
+            material.update();
+          }
+        }
+      }
+      /** The model's world-space box, from its own mesh bounds; null for an empty file. */
+      let measured: BoundingBox | null = null;
+      const worldBox = (): BoundingBox | null => {
+        if (measured) return measured;
+        root.syncHierarchy();
+        const box = new BoundingBox();
+        let empty = true;
+        for (const component of root.findComponents("render") as RenderComponent[]) {
+          for (const instance of component.meshInstances) {
+            if (empty) box.copy(instance.aabb);
+            else box.add(instance.aabb);
+            empty = false;
+          }
+        }
+        measured = empty ? null : box;
+        return measured;
+      };
 
       const content: SceneContent = {
         kind: "object",
         root,
         createControls(camera, element, onChange) {
           const controls = new OrbitControls(camera, element, onChange);
-          const { center, radius } = content.bounds();
-          /* Measured on the viewer element, not the window: a narrow viewer in
-             a wide page has the same problem a phone does, and the pixels the
-             camera has to work with are the panel's, not the viewport's. */
-          const narrow = element.clientWidth > 0 && element.clientWidth < NARROW_VIEWER_PX;
-          const chosen = (narrow && mobileView) || view;
-          controls.frame(center, radius, chosen
-            ? { yawDeg: chosen.yawDeg, pitchDeg: chosen.pitchDeg, distanceFactor: chosen.distanceFactor }
-            : {});
+          // The measured box, so the camera can come close to the model without entering it.
+          const box = worldBox();
+          const framingBox = box ?? new BoundingBox();
+          /* Measured on the viewer element, then its parent: a narrow viewer in a wide page has the
+             same problem a phone does, and the pixels the camera has to work with are the panel's,
+             not the viewport's. With no layout yet the window decides provisionally, and the
+             engine frames again once the viewer has a size (framing.ts). */
+          const width = measureViewerWidth(element, typeof window !== "undefined" ? window.innerWidth : 0);
+          const chosen = openingView(width.widthClass, view, mobileView);
+          controls.frame(
+            framingBox.center.clone(),
+            Math.max(framingBox.halfExtents.length(), 0.01),
+            chosen ? { yawDeg: chosen.yawDeg, pitchDeg: chosen.pitchDeg, distanceFactor: chosen.distanceFactor } : {},
+            box ? { center: box.center.clone(), halfExtents: box.halfExtents.clone() } : undefined,
+          );
+          controls.framedFor = width.widthClass;
+          controls.framingSettled = width.settled;
           return controls;
         },
         bounds() {
-          const box = new BoundingBox();
-          let empty = true;
-          for (const component of root.findComponents("render") as RenderComponent[]) {
-            for (const instance of component.meshInstances) {
-              if (empty) box.copy(instance.aabb);
-              else box.add(instance.aabb);
-              empty = false;
-            }
-          }
-          return { center: box.center.clone(), radius: Math.max(box.halfExtents.length(), 0.01) };
+          const box = worldBox() ?? new BoundingBox();
+          return { center: box.center.clone(), radius: Math.max(box.halfExtents.length(), 0.01), minY: measured?.getMin().y };
         },
         // Model materials come from the file; the theme only affects the backdrop.
         applyTheme() {},

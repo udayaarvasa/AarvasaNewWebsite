@@ -15,6 +15,13 @@ export interface ViewerControls {
    * opening distance. Optional: look-around controls have no use for it.
    */
   setView?(yawDeg: number, pitchDeg: number): void;
+  /** Ease the orbit onto a point, ending `distance` from it. Optional: models only. */
+  focus?(center: Vec3, distance: number): void;
+  /** The width class the opening view was chosen for, and whether the viewer had been laid out then. Models only. */
+  readonly framedFor?: "narrow" | "wide";
+  readonly framingSettled?: boolean;
+  /** True once the visitor (or a page control) has moved the camera; framing is then theirs. */
+  readonly interacted?: boolean;
   destroy(): void;
 }
 
@@ -24,7 +31,7 @@ export type SceneContent = {
   kind: "object" | "panorama";
   root: Entity;
   /** World-space bounds; only valid once `root` is in the scene graph. */
-  bounds(): { center: Vec3; radius: number };
+  bounds(): { center: Vec3; radius: number; minY?: number };
   applyTheme(theme: ViewerTheme): void;
   /**
    * Keep rendering this long after the content appears, the camera stops or the

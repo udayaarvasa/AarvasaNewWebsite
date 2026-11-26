@@ -135,7 +135,6 @@ export async function loadPanorama(app: AppBase, url: string, initialView: Panor
     createControls: (camera, element, onChange) => new LookControls(camera, element, onChange, initialView),
     destroy() {
       root.destroy();
-      mesh.destroy();
       material.destroy();
       texture.destroy();
       bitmap.close();
