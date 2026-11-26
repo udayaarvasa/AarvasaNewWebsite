@@ -5,6 +5,9 @@ frontend:
       commands:
         - npm install
         - npx prisma generate
+        # Staging review builds only (AARVASA_REVIEW_DEMO=staging): fetch the synthetic four-mode review
+        # assets from their private bucket and verify every SHA-256. Every other build skips this line.
+        - if [ "$AARVASA_REVIEW_DEMO" = "staging" ]; then node tools/review-assets/fetch.mjs; fi
     build:
       commands:
         # MEDIA_* (immersive media: region, buckets, processing queue) is forwarded only when set in

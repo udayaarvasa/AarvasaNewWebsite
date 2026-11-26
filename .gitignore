@@ -60,3 +60,6 @@ infra/migration-runner/build/
 research/
 
 __pycache__/
+
+# Staging-only synthetic review assets, downloaded and hash-checked at build time (tools/review-assets/fetch.mjs)
+public/review-assets/

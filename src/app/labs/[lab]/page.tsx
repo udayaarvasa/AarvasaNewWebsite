@@ -10,6 +10,7 @@ import { projectViewerConfig } from "@/lib/viewer/project-media";
 import { PUBLIC_MODEL_ORIGIN } from "@/lib/viewer/media-origin";
 import { exploreAreaMode, MODEL_OVERLAY_PLACEMENT } from "@/lib/maps/google-3d";
 import { ExploreArea } from "@/components/property/explore-area";
+import { TEST_TOWER_PRESENTATION, TEST_TOWER_SITE } from "@/lib/explore/test-tower-site";
 import { FloorsLab, type FloorsBench } from "./floors-lab";
 import { ViewerLab } from "./viewer-lab";
 
@@ -36,42 +37,6 @@ export const metadata: Metadata = {
 };
 
 const HOLM_SLUG = "holm-central-jumeirah-garden-city";
-
-/**
- * Where the synthetic TEST-TOWER stands in Google's 3D scene, in this lab only:
- * an open, unbuilt plot chosen so the invented tower overlaps no real building.
- * Nothing about the site is claimed. `mapScene.groundAltitudeM` is the ground
- * at the anchor in the camera's datum, read from a map click on the plot.
- */
-const TEST_TOWER_SITE = {
-  anchor: { lat: 25.05919, lng: 55.20784 },
-  headingDeg: 0,
-  mapScene: { groundAltitudeM: 6.8, source: "Lab test site: read from a Google 3D map click on the plot, 19 November 2026." },
-} as const;
-
-const TEST_TOWER_PRESENTATION = {
-  materials: [
-    // Balcony glass railings: clear architectural glass with sharp reflections
-    { material: "balustrade-glass", opacity: 0.28, roughness: 0.04, metalness: 0 },
-    // Architectural curtain glazing: dark reflective modern facade glass
-    { material: "curtain-glass", opacity: 0.42, roughness: 0.05, metalness: 0.45 },
-    // Metallic bronze trim, balcony rails and plant-room louvres
-    { material: "bronze", roughness: 0.3, metalness: 0.85 },
-    // Dark anodised aluminium mullions and pergola posts
-    { material: "mullion-aluminium", roughness: 0.32, metalness: 0.8 },
-    // Translucent reflective pool water
-    { material: "pool-water", opacity: 0.65, roughness: 0.02, metalness: 0.15 },
-    // Natural timber pool deck
-    { material: "timber-deck", roughness: 0.65, metalness: 0 },
-    // Light precast-concrete slab edges: matt, not glossy
-    { material: "slab-white", roughness: 0.62, metalness: 0 },
-    // Honed podium stone
-    { material: "podium-stone", roughness: 0.55, metalness: 0 },
-    // Architectural spandrel panels
-    { material: "spandrel", roughness: 0.18, metalness: 0.4 },
-  ],
-  source: "PBR presentation material looks for synthetic TEST-TOWER model.",
-} as const;
 
 /** One bench: the manifest resolved for the lab, and what the project page would do with it. */
 function bench(

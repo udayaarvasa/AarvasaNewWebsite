@@ -38,7 +38,15 @@ import {
  * Never throws: a malformed part is dropped and named in `blockers`.
  */
 
-export type ExploreSurface = "project" | "lab";
+export type ExploreSurface = "project" | "lab" | "review";
+
+/**
+ * Where the staging-only review route serves a fixture asset: the lab path
+ * in, a hash-pinned static copy out (src/lib/explore/review-assets.ts), or
+ * null for anything not staged. Used only on the "review" surface, which shows
+ * the synthetic fixture manifest and nothing else.
+ */
+export type ReviewAssetMap = (labPath: string) => string | null;
 
 /** The slice of a project the explorer binds to. */
 export type ExploreProjectBinding = {
@@ -198,8 +206,11 @@ export function resolveExplore(
     nodeEnv = process.env.NODE_ENV,
     published = new Map(),
     cdnOrigin = null,
+    reviewAssets,
   }: {
     surface: ExploreSurface;
+    /** The staged copies of the fixture assets; required by, and only read on, the "review" surface. */
+    reviewAssets?: ReviewAssetMap;
     nodeEnv?: string;
     /** PUBLISHED panoramas of this project, by MediaAsset id. */
     published?: ReadonlyMap<string, PublishedPanorama>;
@@ -211,10 +222,17 @@ export function resolveExplore(
   const { review } = manifest;
 
   if (review !== "approved" && review !== "draft" && review !== "fixture") return blocked("unknown review state");
-  if (review !== "approved") {
+  if (surface === "review") {
+    /* The staging review route: the synthetic fixture only, served from its
+       staged, hash-pinned copies. Never a draft or a real project's manifest. */
+    if (review !== "fixture") return blocked(`a ${review} manifest is never shown on the review surface`);
+    if (!reviewAssets) return blocked("the review surface needs the staged synthetic assets");
+  } else if (review !== "approved") {
     if (production) return blocked(`a ${review} manifest is never shown in a production build`);
     if (surface !== "lab") return blocked(`a ${review} manifest is shown in the development lab only`);
   }
+  /** Set only on the review surface, for the fixture manifest. */
+  const staged: ReviewAssetMap | null = surface === "review" && review === "fixture" && reviewAssets ? reviewAssets : null;
   if (manifest.projectId !== project.slug) return blocked("manifest belongs to a different project");
   if (!project.modelId || manifest.modelId !== project.modelId) return blocked("manifest was authored against a different model than the project shows");
   const { frame } = manifest;
@@ -257,7 +275,11 @@ export function resolveExplore(
           blockers.push(`${where}: a fixture image belongs to a fixture manifest only`);
           continue;
         }
-        imageUrl = raw.image.path;
+        imageUrl = staged ? staged(raw.image.path) : raw.image.path;
+        if (!imageUrl) {
+          blockers.push(`${where}: not among the staged review assets`);
+          continue;
+        }
       } else if (raw.image.source === "site" && SITE_PLAN_PATH.test(raw.image.path)) {
         imageUrl = raw.image.path;
       } else {
@@ -338,7 +360,7 @@ export function resolveExplore(
         blockers.push(`tour "${String(raw.id)}": invalid or duplicate id`);
         continue;
       }
-      const built = buildTour(raw, { review, production, published, cdnOrigin });
+      const built = buildTour(raw, { review, production, published, cdnOrigin, staged });
       blockers.push(...built.problems.map((p) => `tour "${raw.id}": ${p}`));
       if (built.tour) tours.set(raw.id, built.tour);
     }
@@ -364,8 +386,10 @@ export function resolveExplore(
     }
     let modelUrl: string | null = null;
     if (raw.model) {
-      if (raw.model.source === "fixture" && review === "fixture" && FIXTURE_MODEL_PATH.test(raw.model.path)) modelUrl = raw.model.path;
-      else if (raw.model.source === "site" && SITE_MODEL_PATH.test(raw.model.path)) modelUrl = raw.model.path;
+      if (raw.model.source === "fixture" && review === "fixture" && FIXTURE_MODEL_PATH.test(raw.model.path)) {
+        modelUrl = staged ? staged(raw.model.path) : raw.model.path;
+        if (!modelUrl) blockers.push(`dollhouse "${raw.id}": model is not among the staged review assets, so the outline view is used`);
+      } else if (raw.model.source === "site" && SITE_MODEL_PATH.test(raw.model.path)) modelUrl = raw.model.path;
       else blockers.push(`dollhouse "${raw.id}": model path is not allowed, so the outline view is used`);
     }
     dollhouses.set(raw.id, { id: raw.id, synthetic: raw.evidence.status === "synthetic", source: raw.evidence.source, modelUrl, ceilingHeightM: raw.ceilingHeightM, rooms });
@@ -461,7 +485,7 @@ export function resolveExplore(
 /** One unit tour, through the same sanitiser and image rules as a project tour. */
 function buildTour(
   raw: ExploreTour,
-  ctx: { review: BuildingExploreManifest["review"]; production: boolean; published: ReadonlyMap<string, PublishedPanorama>; cdnOrigin: string | null },
+  ctx: { review: BuildingExploreManifest["review"]; production: boolean; published: ReadonlyMap<string, PublishedPanorama>; cdnOrigin: string | null; staged: ReviewAssetMap | null },
 ): { tour: ExperienceTour | null; problems: string[] } {
   const problems: string[] = [];
   const origin = ctx.production ? null : ctx.cdnOrigin;
@@ -472,7 +496,8 @@ function buildTour(
     let alt: string | undefined = scene.alt;
     let assetView: object | null = null;
     if (image.source === "fixture") {
-      if (ctx.production || ctx.review !== "fixture") {
+      // In a production build only the review surface's staged copies may stand in for the lab's generated images.
+      if ((ctx.production && !ctx.staged) || ctx.review !== "fixture") {
         problems.push(`scene "${scene.id}": test panoramas belong to a fixture manifest in development only`);
         return [];
       }
@@ -480,8 +505,13 @@ function buildTour(
         problems.push(`scene "${scene.id}": unknown fixture`);
         return [];
       }
-      url = panoramaFixtureUrl(image.fixture);
-      compactUrl = panoramaFixtureUrl(image.fixture, true);
+      const full = ctx.staged ? ctx.staged(panoramaFixtureUrl(image.fixture)) : panoramaFixtureUrl(image.fixture);
+      if (!full) {
+        problems.push(`scene "${scene.id}": not among the staged review assets`);
+        return [];
+      }
+      url = full;
+      compactUrl = (ctx.staged ? ctx.staged(panoramaFixtureUrl(image.fixture, true)) : panoramaFixtureUrl(image.fixture, true)) ?? undefined;
       alt ??= panoramaFixtureAlt(image.fixture);
     } else {
       const asset = ctx.published.get(image.mediaAssetId);

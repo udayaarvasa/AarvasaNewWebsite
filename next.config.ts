@@ -43,8 +43,33 @@ const securityHeaders = [
     : []),
 ];
 
+/**
+ * The staging-only four-mode review route (src/app/review/four-modes/page.review.tsx).
+ *
+ * On only when the build is given AARVASA_REVIEW_DEMO=staging and an exact
+ * AARVASA_REVIEW_HOST: a lowercase hostname, no port, scheme or path, and never
+ * an aarvasa.com name. Then, and only then, "review.tsx" and "review.ts" join
+ * the page extensions, so the route exists in that build and in no other; the
+ * flag and host are inlined for the page's own host check. Production builds
+ * set neither, and test/review-route.test.ts checks a real build has no route.
+ */
+const REVIEW_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+export function reviewDemoConfig(env: Record<string, string | undefined>): { enabled: boolean; host: string | null } {
+  const host = env.AARVASA_REVIEW_HOST ?? "";
+  const production = host === "aarvasa.com" || host.endsWith(".aarvasa.com");
+  const enabled = env.AARVASA_REVIEW_DEMO === "staging" && REVIEW_HOST.test(host) && !production;
+  return { enabled, host: enabled ? host : null };
+}
+const reviewDemo = reviewDemoConfig(process.env);
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "localhost"],
+  ...(reviewDemo.enabled
+    ? {
+        pageExtensions: ["tsx", "ts", "jsx", "js", "review.tsx", "review.ts"],
+        env: { AARVASA_REVIEW_DEMO: "staging", AARVASA_REVIEW_HOST: reviewDemo.host ?? "" },
+      }
+    : {}),
   // Framework and version disclosure serves no one but an attacker fingerprinting
   // the stack for known advisories.
   poweredByHeader: false,
@@ -76,7 +101,16 @@ const nextConfig: NextConfig = {
   async headers() {
     // Applies to pages and API routes alike: an API response can be framed or
     // sniffed just as a document can.
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const review = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...(reviewDemo.enabled
+        ? [
+            { source: "/review/:path*", headers: [review, { key: "Cache-Control", value: "private, no-store" }] },
+            { source: "/review-assets/:path*", headers: [review, { key: "Cache-Control", value: "private, max-age=3600" }] },
+          ]
+        : []),
+    ];
   },
 };
 
