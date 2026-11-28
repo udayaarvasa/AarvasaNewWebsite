@@ -98,6 +98,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  /* /projects and /property have only child routes, so the bare paths fell
+     through to the prerendered 404 shell. That shell is rendered for no path,
+     while the navbar on the client sees /projects, marks Properties active and
+     adds its pill — a hydration mismatch (React #418) on every visit. Both now
+     go where the navbar already files them. Temporary (307), so a future index
+     page can replace them without cached permanent redirects in the way. */
+  async redirects() {
+    return [
+      { source: "/projects", destination: "/listings", permanent: false },
+      { source: "/property", destination: "/listings", permanent: false },
+    ];
+  },
   async headers() {
     // Applies to pages and API routes alike: an API response can be framed or
     // sniffed just as a document can.
