@@ -4,6 +4,7 @@ import { useCallback, useState } from "react"
 import Image from "next/image"
 import { Upload, X, Loader2 } from "lucide-react"
 import toast from "react-hot-toast"
+import { PROPERTY_IMAGE_UPLOAD_LIMITS } from "@/lib/property-image-upload"
 
 interface ImageUploaderProps {
   images: string[]
@@ -25,11 +26,11 @@ export function ImageUploader({ images, onChange, maxFiles = 6 }: ImageUploaderP
     try {
       const formData = new FormData()
       for (const file of files) {
-        if (!file.type.startsWith("image/")) {
-          toast.error(`${file.name} is not an image`)
+        if (!(PROPERTY_IMAGE_UPLOAD_LIMITS.acceptedTypes as readonly string[]).includes(file.type.toLowerCase())) {
+          toast.error(`${file.name} must be a JPEG, PNG or WebP image`)
           continue
         }
-        if (file.size > 5 * 1024 * 1024) {
+        if (file.size > PROPERTY_IMAGE_UPLOAD_LIMITS.maxFileBytes) {
           toast.error(`${file.name} is too large (max 5MB)`)
           continue
         }
@@ -78,7 +79,7 @@ export function ImageUploader({ images, onChange, maxFiles = 6 }: ImageUploaderP
         onClick={() => {
           const input = document.createElement("input")
           input.type = "file"
-          input.accept = "image/*"
+          input.accept = PROPERTY_IMAGE_UPLOAD_LIMITS.acceptedTypes.join(",")
           input.multiple = true
           input.onchange = (e) => {
             const files = Array.from((e.target as HTMLInputElement).files || [])
