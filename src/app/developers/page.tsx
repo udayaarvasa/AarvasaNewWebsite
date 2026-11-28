@@ -2,6 +2,7 @@ import { PageHero } from "@/components/lux/page-hero";
 import { GoldButton as LuxGold, GhostButton as LuxGhost } from "@/components/lux/primitives";
 import { Wrap } from "@/components/av/primitives";
 import { getVerifiedCoverageAreas } from "@/lib/coming-soon";
+import { ContactForm } from "@/app/contact/contact-form";
 
 export const metadata = {
   title: "For Developers | Aarvasa",
@@ -24,7 +25,7 @@ export default function DevelopersPage() {
         size="tall"
       >
         <div className="flex flex-wrap gap-3">
-          <LuxGold href="/contact?project=Developer%20Onboarding">Start developer onboarding</LuxGold>
+          <LuxGold href="#developer-onboarding">Start developer onboarding</LuxGold>
           <LuxGhost href="/listings">View live projects</LuxGhost>
         </div>
       </PageHero>
@@ -54,6 +55,35 @@ export default function DevelopersPage() {
           </p>
         </div>
       </Wrap>
+
+      <div id="developer-onboarding">
+        <Wrap className="mt-[var(--s-16)] max-w-2xl">
+        <p className="av-label text-gold-ink">Developer Onboarding</p>
+        <h2 className="av-display mt-2 text-3xl">Submit your project for verification</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Enquiries are persisted directly in-app for the Aarvasa onboarding desk.
+        </p>
+        <ContactForm>
+          <input type="hidden" name="city" value="Developer Onboarding" />
+          <label className="grid gap-1 text-sm">
+            <span>Developer / contact name</span>
+            <input name="name" required maxLength={120} className="rounded-xl border border-ink/15 bg-paper px-4 py-3" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span>Work email</span>
+            <input name="email" type="email" required maxLength={160} className="rounded-xl border border-ink/15 bg-paper px-4 py-3" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span>Phone (optional)</span>
+            <input name="phone" type="tel" maxLength={30} className="rounded-xl border border-ink/15 bg-paper px-4 py-3" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span>Project name, city &amp; asset readiness</span>
+            <textarea name="message" rows={4} required maxLength={2000} className="rounded-xl border border-ink/15 bg-paper px-4 py-3" />
+          </label>
+        </ContactForm>
+        </Wrap>
+      </div>
     </div>
   );
 }

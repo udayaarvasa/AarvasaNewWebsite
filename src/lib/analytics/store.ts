@@ -87,6 +87,17 @@ export function clearFunnelBufferForTest(): void {
   memoryBuffer.length = 0;
 }
 
+export function filterEventsByRange(
+  events: readonly FunnelEvent[],
+  options: { fromMs?: number; toMs?: number } = {},
+): FunnelEvent[] {
+  return events.filter((e) => {
+    if (options.fromMs !== undefined && e.ts < options.fromMs) return false;
+    if (options.toMs !== undefined && e.ts > options.toMs) return false;
+    return true;
+  });
+}
+
 export function summarizeTraction(events: readonly FunnelEvent[]) {
   const byEvent: Partial<Record<FunnelEventName, number>> = {};
   const byProject: Record<string, number> = {};

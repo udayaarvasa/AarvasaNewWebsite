@@ -4,6 +4,7 @@ import { PageHero } from "@/components/lux/page-hero";
 import Link from "next/link";
 import { ListingsGrid } from "@/components/property/listings-grid";
 import { ProjectCards } from "@/components/property/project-cards";
+import { resolveAreaStatus } from "@/lib/coming-soon";
 import { PropertyGridSkeleton } from "@/components/property/property-skeleton";
 import { CompareProvider } from "@/components/property/compare-store";
 import { SectionHead, Wrap } from "@/components/av/primitives";
@@ -124,6 +125,16 @@ export default async function ListingsPage({
       {/* Developer projects — these carry real immersive media, so they lead.
           Under a city filter they are filtered too, and the section disappears
           when none match rather than standing in for results. */}
+      {matchingProjects.length === 0 && city && !resolveAreaStatus(city).covered && (
+        <Wrap className="pt-[var(--s-8)]">
+          <div className="rounded-2xl border border-ink/10 bg-paper-raised p-6">
+            <p className="av-label text-gold-ink">Area coverage</p>
+            <h2 className="av-display mt-1 text-2xl">{resolveAreaStatus(city).headline}</h2>
+            <p className="mt-2 text-sm text-ink-muted">{resolveAreaStatus(city).detail}</p>
+          </div>
+        </Wrap>
+      )}
+
       {matchingProjects.length > 0 && (
         <Wrap className="pt-[var(--band)]">
           <SectionIndex n={1} total={2} className="mb-[var(--s-3)]" />

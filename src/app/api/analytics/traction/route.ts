@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readFunnelEvents, summarizeTraction, TRACTION_KPI_DEFINITIONS } from "@/lib/analytics/store";
+import { filterEventsByRange, readFunnelEvents, summarizeTraction, TRACTION_KPI_DEFINITIONS } from "@/lib/analytics/store";
 import { getAuthUser } from "@/lib/auth-context";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +14,17 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
-  const events = readFunnelEvents();
+  const url = new URL(req.url);
+  const days = Number(url.searchParams.get("days"));
+  const fromParam = url.searchParams.get("from");
+  const toParam = url.searchParams.get("to");
+  const fromMs = Number.isFinite(days) && days > 0 ? Date.now() - days * 86_400_000 : fromParam ? Date.parse(fromParam) : undefined;
+  const toMs = toParam ? Date.parse(toParam) : undefined;
+
+  const events = filterEventsByRange(readFunnelEvents(), {
+    fromMs: Number.isFinite(fromMs) ? fromMs : undefined,
+    toMs: Number.isFinite(toMs) ? toMs : undefined,
+  });
   const summary = summarizeTraction(events);
 
   let dbMetrics: { registeredUsers: number; totalInquiries: number; persistedEvents: number } | null = null;
