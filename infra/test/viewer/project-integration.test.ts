@@ -170,7 +170,8 @@ describe("project page integration: no project carries test media", () => {
   });
 
   it("attaches a site-hosted reconstruction only once its public release is approved", () => {
-    assert.equal(PUBLIC_MODEL_APPROVALS.length, 5);
+    assert.equal(PUBLIC_MODEL_APPROVALS.length, 6);
+    assert.ok(PUBLIC_MODEL_APPROVALS.includes("holm-central-jumeirah-garden-city"));
     for (const slug of PUBLIC_MODEL_APPROVALS) {
       const reef = getProject(slug) as Project;
       for (const env of ["development", "production"]) {

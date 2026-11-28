@@ -68,7 +68,7 @@ export const PROJECT_SEO: Readonly<Record<string, ProjectSeo>> = {
       "HOLM Central in Jumeirah Garden City, Dubai. Furnished studios and one- and two-bedroom apartments by HOLM Developments, with Q2 2029 handover and a 35/65 payment plan.",
     intro: [
       "HOLM Central is a twin-tower development with 475 residences in Jumeirah Garden City, Dubai. It offers furnished studios, one-bedroom apartments and two-bedroom apartments with a maid’s room. Handover is scheduled for Q2 2029.",
-      "HOLM’s marketing materials quote 378–594 sq.ft for studios, 626–778 sq.ft for one-bedroom apartments and 1,046–2,036 sq.ft for two-bedroom apartments. The inventory table below shows net areas for units in the 15 October release.",
+      "The 15 October inventory records net areas from 311.71 to 968.35 sq.ft across the available studios, one-bedroom apartments and two-bedroom apartments. Confirm current unit areas and balcony or terrace exclusions with HOLM.",
     ],
   },
   "aaradhyam-pearl-badwai-bhopal": {

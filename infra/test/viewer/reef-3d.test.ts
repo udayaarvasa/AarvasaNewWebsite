@@ -13,13 +13,13 @@ import { projectViewerConfig } from "../../../src/lib/viewer/project-media";
 
 const REEF = ["reef-996-dubai-production-city", "reef-997-dubai-islands", "reef-998-dlrc", "reef-999-al-furjan", "reef-1000-dlrc"] as const;
 
-test("each REEF property has its own coordinate, recorded as locality precision", () => {
+test("each REEF property has its own developer pin without claiming a surveyed plot", () => {
   const seen = new Set<string>();
   for (const slug of REEF) {
     const p = getProject(slug);
     assert.ok(p, slug);
     assert.ok(p.coordinates, `${slug} has coordinates`);
-    assert.equal(p.coordinatesPrecision, "locality", `${slug} is not presented as a surveyed plot`);
+    assert.equal(p.coordinatesPrecision, "developer-pin", `${slug} uses the developer's map pin, not a surveyed plot`);
     assert.ok(p.coordinatesSource, `${slug} records where its coordinate came from`);
     const key = `${p.coordinates.lat},${p.coordinates.lng}`;
     assert.ok(!seen.has(key), `${slug} does not reuse another property's coordinate`);
@@ -39,14 +39,14 @@ test("each REEF property offers the 3D surroundings once a key is configured", (
 });
 
 test("all five reviewed REEF models are approved, distinct and map-ready", () => {
-  assert.deepEqual([...PUBLIC_MODEL_APPROVALS], [...REEF]);
+  for (const slug of REEF) assert.ok(PUBLIC_MODEL_APPROVALS.includes(slug), `${slug} is approved`);
   const keys = new Set<string>();
   for (const slug of REEF) {
     const p = getProject(slug)!;
     assert.equal(p.immersive?.provenance, "AARVASA_RECONSTRUCTION");
     assert.equal(p.immersive?.review, "approved");
     assert.ok(p.immersive?.mapOverlay && p.immersive.mapOverlay.baseOffsetMetres > 0);
-    assert.equal(p.coordinatesPrecision, "locality");
+    assert.equal(p.coordinatesPrecision, "developer-pin");
     keys.add(p.immersive!.storageKey);
   }
   assert.equal(keys.size, 5);
