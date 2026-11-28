@@ -7,6 +7,7 @@ import { isCompromisedPassword } from "@/lib/compromised-passwords"
 import bcrypt from "bcryptjs"
 import { googleControlsEmail } from "@/lib/google-email-ownership"
 import type { UserRole } from "@/types/next-auth"
+import { passwordSignInThrottled } from "@/lib/rate-limit"
 // Removed Prisma type imports for local build compatibility
 
 /**
@@ -49,8 +50,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) {
+          throw new Error("Invalid credentials");
+        }
+        // Throttled before any lookup or hash: same generic failure as a wrong password.
+        if (passwordSignInThrottled(request, String(credentials.email))) {
           throw new Error("Invalid credentials");
         }
         // A publicly exposed password never authenticates, whatever is stored.
