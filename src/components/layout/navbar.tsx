@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, LayoutDashboard, LogOut, Menu, Search, Shield, X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { isActivePath, routePathFromSegments } from "@/lib/nav-active";
 import { useNavOverlay } from "./nav-overlay";
 
 /**
@@ -35,13 +36,12 @@ const navLinks: NavLink[] = [
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-function isActivePath(pathname: string, link: NavLink) {
-  const paths = link.match ?? [link.href];
-  return paths.some((path) => (path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)));
-}
 
 export function Navbar() {
   const pathname = usePathname();
+  /* Active link from the rendered route, not the URL: identical on server and
+     client even when a not-found page answers an unknown URL (src/lib/nav-active.ts). */
+  const activePath = routePathFromSegments(useSelectedLayoutSegments());
   const router = useRouter();
   const reduced = useReducedMotion();
   const { overlay } = useNavOverlay();
@@ -146,7 +146,7 @@ export function Navbar() {
 
           <nav className="ml-auto hidden items-center gap-1 lg:flex">
             {navLinks.map((link) => {
-              const active = isActivePath(pathname, link);
+              const active = isActivePath(activePath, link);
               return (
                 <Link
                   key={link.href}
@@ -334,7 +334,7 @@ export function Navbar() {
               variants={{ hidden: {}, shown: { transition: { staggerChildren: 0.06, delayChildren: 0.25 } } }}
             >
               {navLinks.map((link, i) => {
-                const active = isActivePath(pathname, link);
+                const active = isActivePath(activePath, link);
                 return (
                   <motion.div
                     key={link.href}

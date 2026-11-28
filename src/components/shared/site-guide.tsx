@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { CircleHelp, X } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegments } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { routePathFromSegments } from "@/lib/nav-active";
 import { getGuideContext, GUIDE_CONTEXTS, GUIDE_HINTS, type GuideHint, type GuideHintId } from "@/lib/site-guide";
 
 export function SiteGuide() {
-  const pathname = usePathname();
-  const context = getGuideContext(pathname);
+  /* The rendered route, not the URL: a not-found page answering /projects/<unknown>
+     must not get the project guide on the client only (React #418). */
+  const routePath = routePathFromSegments(useSelectedLayoutSegments());
+  const context = getGuideContext(routePath);
 
-  return context && <Guide key={pathname} context={context} />;
+  return context && <Guide key={routePath} context={context} />;
 }
 
 function Guide({ context }: { context: keyof typeof GUIDE_CONTEXTS }) {
