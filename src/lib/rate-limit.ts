@@ -18,6 +18,9 @@ export const AUTH_LOGIN_LIMIT = { maxTokens: 10, refillRatePerSecond: 10 / 900 }
 /** ~5 new accounts per IP per hour. */
 export const AUTH_REGISTER_LIMIT = { maxTokens: 5, refillRatePerSecond: 5 / 3600 }
 
+/** ~10 listing inquiries per address per hour: anonymous, and each one is a stored lead. */
+export const INQUIRY_LIMIT = { maxTokens: 10, refillRatePerSecond: 10 / 3600 }
+
 /** Refresh is legitimate and frequent, so it gets much more headroom. */
 export const AUTH_REFRESH_LIMIT = { maxTokens: 60, refillRatePerSecond: 60 / 3600 }
 

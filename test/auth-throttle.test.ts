@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { AUTH_ACCOUNT_LIMIT, clientIp, passwordSignInThrottled, trustedProxyHops } from "../src/lib/rate-limit.ts";
+import { AUTH_ACCOUNT_LIMIT, INQUIRY_LIMIT, authRateLimited, clientIp, passwordSignInThrottled, trustedProxyHops } from "../src/lib/rate-limit.ts";
 
 const req = (xff?: string) =>
   new Request("https://example.test/api/auth/callback/credentials", { method: "POST", headers: xff ? { "x-forwarded-for": xff } : {} });
@@ -38,4 +38,13 @@ test("web password sign-in is throttled before the user lookup", () => {
   const throttle = auth.indexOf("passwordSignInThrottled(request");
   const lookup = auth.indexOf("prisma.user.findUnique", auth.indexOf("CredentialsProvider"));
   assert.ok(throttle > 0 && throttle < lookup);
+});
+
+test("anonymous inquiries have a per-address budget checked before anything is read", () => {
+  const r = req(`198.51.100.${Date.now() % 250}`);
+  for (let i = 0; i < INQUIRY_LIMIT.maxTokens; i++) assert.equal(authRateLimited(r, "inquiry-test", INQUIRY_LIMIT), false);
+  assert.equal(authRateLimited(r, "inquiry-test", INQUIRY_LIMIT), true);
+  const route = readFileSync(new URL("../src/app/api/inquiries/route.ts", import.meta.url), "utf8");
+  assert.ok(route.indexOf("authRateLimited(req") < route.indexOf("req.json()"));
+  assert.match(route, /status: 429/);
 });

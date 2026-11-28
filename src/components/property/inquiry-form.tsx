@@ -37,7 +37,7 @@ export function InquiryForm({ propertyId, propertyTitle }: { propertyId: string;
         setSubmitted(true)
         reset()
       } else {
-        toast.error("Failed to send inquiry")
+        toast.error(res.status === 429 ? result.error : "Failed to send inquiry")
       }
     } catch {
       toast.error("Something went wrong")
