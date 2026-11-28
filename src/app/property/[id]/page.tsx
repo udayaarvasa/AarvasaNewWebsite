@@ -83,7 +83,7 @@ export default async function PropertyDetailPage({
   const session = await auth();
 
   // Currency follows the property's own country.
-  const property: any =
+  const property =
     (await getPropertyById(id, session?.user?.id, session?.user?.role).catch(() => null)) ??
     exists;
 

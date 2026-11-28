@@ -26,7 +26,7 @@ test("public visibility needs ACTIVE status and a non-hidden id", () => {
 test("every public listing path applies the rule", async () => {
   const svc = await readFile(new URL("../src/lib/services/property.service.ts", import.meta.url), "utf8");
   // The catalogue ignores a ?status= filter and always uses the public where-clause.
-  assert.match(svc, /const where: any = \{ \.\.\.publicListingWhere\(\) \};/);
+  assert.match(svc, /const where: Prisma\.PropertyWhereInput = \{ \.\.\.publicListingWhere\(\) \};/);
   assert.doesNotMatch(svc, /status = "ACTIVE",/, "status is no longer taken from the request");
   // A single listing is withheld from non-privileged viewers unless publicly visible.
   assert.match(svc, /if \(!privileged && !isPubliclyVisible\(\{ id, status: ownership\.status \}\)\) return null;/);

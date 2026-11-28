@@ -20,16 +20,16 @@ export default function TermsPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p>
-                <strong>1.1. The Participants:</strong> We, the person or legal entity accessing or using the Platform (henceforth referred to as the "User"), and Aarvasa Innovations Pvt. Ltd., a private limited company incorporated under Indian law with its registered office in Bhopal, Madhya Pradesh, India (henceforth referred to as "Aarvasa," "Company," "we," "us," or "our"), have entered into this Agreement.
+                <strong>1.1. The Participants:</strong> We, the person or legal entity accessing or using the Platform (henceforth referred to as the &quot;User&quot;), and Aarvasa Innovations Pvt. Ltd., a private limited company incorporated under Indian law with its registered office in Bhopal, Madhya Pradesh, India (henceforth referred to as &quot;Aarvasa,&quot; &quot;Company,&quot; &quot;we,&quot; &quot;us,&quot; or &quot;our&quot;), have entered into this Agreement.
               </p>
               <p>
-                <strong>1.2. Platform:</strong> Aarvasa's websites (including all subdomains), mobile applications, software, application programming interfaces (APIs), notifications, and all related services, tools, and content will all be referred to as the "Platform" for the purposes of this Agreement.
+                <strong>1.2. Platform:</strong> Aarvasa&apos;s websites (including all subdomains), mobile applications, software, application programming interfaces (APIs), notifications, and all related services, tools, and content will all be referred to as the &quot;Platform&quot; for the purposes of this Agreement.
               </p>
               <p>
                 <strong>1.3. Binding Nature:</strong> This Agreement constitutes the whole, comprehensive, and exclusive agreement between you and Aarvasa, together with our Privacy Policy, Investment Risk Disclosure, Fee Schedule, and any other rules or policies published on the Platform. All previous and current written or verbal agreements, proposals, or representations pertaining to its subject matter are superseded by this agreement.
               </p>
               <p>
-                <strong>1.4. Consent:</strong> By selecting "I Agree," registering, or using the Platform in any other way, you attest that you have read, comprehended, and agree to be bound by all of the terms stated here. You must stop using the Platform right away if you disagree with any part of this agreement.
+                <strong>1.4. Consent:</strong> By selecting &quot;I Agree,&quot; registering, or using the Platform in any other way, you attest that you have read, comprehended, and agree to be bound by all of the terms stated here. You must stop using the Platform right away if you disagree with any part of this agreement.
               </p>
             </div>
           </section>
@@ -41,22 +41,22 @@ export default function TermsPage() {
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p><strong>2.1. Definitions:</strong></p>
               <ul className="list-disc pl-5 space-y-2">
-                <li><strong>(a) "Affiliate"</strong> refers to any other entity that either directly or indirectly controls, is controlled by, or shares control with an entity.</li>
-                <li><strong>(b) "AI Insights"</strong> refers to the data, analytics, market forecasts, and other information produced by Aarvasa's in-house algorithms and offered solely for informational purposes.</li>
-                <li><strong>(c) "AML"</strong> stands for Anti-Money Laundering according to the Prevention of Money Laundering Act, 2002 (PMLA).</li>
-                <li><strong>(d) "AR/VR Content"</strong> refers to the representations of properties in virtual and augmented reality.</li>
-                <li><strong>(e) "Confidential Information"</strong> is any non-public information that is designated as confidential or that, given the circumstances of disclosure and the nature of the information, should be interpreted as such. This includes information that is communicated verbally or in writing between two parties.</li>
-                <li><strong>(f) A "Force Majeure Event"</strong> is any event that is beyond a party's reasonable control, such as a pandemic, epidemic, war, terrorism, riot, civil unrest, fire, flood, earthquake, governmental action, utility failure, or an act of God.</li>
-                <li><strong>(g) "Intellectual Property Rights"</strong> refers to any type of intellectual property rights that are acknowledged in any jurisdiction, including trade secrets, trademarks, copyrights, patents, and moral rights.</li>
-                <li><strong>(h) "Investment Services"</strong> describes the Platform's facilitation services for real estate investment opportunities, which can be set up as fractional ownership through a Special Purpose Vehicle (SPV) or other legally acceptable methods.</li>
-                <li><strong>(i) "KYC"</strong> stands for "Know Your Customer," which is the procedure required by Indian law to confirm our users' identities.</li>
-                <li><strong>(j) "Leasing Automation"</strong> is the set of tools for automating certain parts of the property leasing lifecycle.</li>
-                <li><strong>(k) A "Material Breach"</strong> is defined as a violation of this Agreement that is so serious that it compromises the entire agreement.</li>
-                <li><strong>(l) "property"</strong> is a real estate asset listed on the Platform.</li>
-                <li><strong>(m) "RERA"</strong> refers to The Real Estate (Regulation and Development) Act, 2016 and the regulations of the applicable state authority.</li>
-                <li><strong>(n) "SEBI"</strong> refers to The Securities and Exchange Board of India.</li>
-                <li><strong>(o) "Special Purpose Vehicle" or "SPV"</strong> refers to a legal entity, usually a limited liability partnership (LLP) or private limited company, established to hold title to a particular property in order to facilitate fractional investment.</li>
-                <li><strong>(p) "User Content"</strong> refers to any information that a User uploads, posts, or transmits on the Platform, including text, images, reviews, and other materials.</li>
+                <li><strong>(a) &quot;Affiliate&quot;</strong> refers to any other entity that either directly or indirectly controls, is controlled by, or shares control with an entity.</li>
+                <li><strong>(b) &quot;AI Insights&quot;</strong> refers to the data, analytics, market forecasts, and other information produced by Aarvasa&apos;s in-house algorithms and offered solely for informational purposes.</li>
+                <li><strong>(c) &quot;AML&quot;</strong> stands for Anti-Money Laundering according to the Prevention of Money Laundering Act, 2002 (PMLA).</li>
+                <li><strong>(d) &quot;AR/VR Content&quot;</strong> refers to the representations of properties in virtual and augmented reality.</li>
+                <li><strong>(e) &quot;Confidential Information&quot;</strong> is any non-public information that is designated as confidential or that, given the circumstances of disclosure and the nature of the information, should be interpreted as such. This includes information that is communicated verbally or in writing between two parties.</li>
+                <li><strong>(f) A &quot;Force Majeure Event&quot;</strong> is any event that is beyond a party&apos;s reasonable control, such as a pandemic, epidemic, war, terrorism, riot, civil unrest, fire, flood, earthquake, governmental action, utility failure, or an act of God.</li>
+                <li><strong>(g) &quot;Intellectual Property Rights&quot;</strong> refers to any type of intellectual property rights that are acknowledged in any jurisdiction, including trade secrets, trademarks, copyrights, patents, and moral rights.</li>
+                <li><strong>(h) &quot;Investment Services&quot;</strong> describes the Platform&apos;s facilitation services for real estate investment opportunities, which can be set up as fractional ownership through a Special Purpose Vehicle (SPV) or other legally acceptable methods.</li>
+                <li><strong>(i) &quot;KYC&quot;</strong> stands for &quot;Know Your Customer,&quot; which is the procedure required by Indian law to confirm our users&apos; identities.</li>
+                <li><strong>(j) &quot;Leasing Automation&quot;</strong> is the set of tools for automating certain parts of the property leasing lifecycle.</li>
+                <li><strong>(k) A &quot;Material Breach&quot;</strong> is defined as a violation of this Agreement that is so serious that it compromises the entire agreement.</li>
+                <li><strong>(l) &quot;property&quot;</strong> is a real estate asset listed on the Platform.</li>
+                <li><strong>(m) &quot;RERA&quot;</strong> refers to The Real Estate (Regulation and Development) Act, 2016 and the regulations of the applicable state authority.</li>
+                <li><strong>(n) &quot;SEBI&quot;</strong> refers to The Securities and Exchange Board of India.</li>
+                <li><strong>(o) &quot;Special Purpose Vehicle&quot; or &quot;SPV&quot;</strong> refers to a legal entity, usually a limited liability partnership (LLP) or private limited company, established to hold title to a particular property in order to facilitate fractional investment.</li>
+                <li><strong>(p) &quot;User Content&quot;</strong> refers to any information that a User uploads, posts, or transmits on the Platform, including text, images, reviews, and other materials.</li>
               </ul>
             </div>
           </section>
@@ -80,7 +80,7 @@ export default function TermsPage() {
                 (a) You are fully authorized by law to enter into and carry out your responsibilities under this agreement.<br />
                 (b) No applicable law, rule, or ordinance will be broken by your use of the Platform.<br />
                 (c) Neither an Indian nor an international sanctions list contains your name.<br />
-                (d) All money invested via the Platform comes from legal sources and isn't the result of illicit activity.
+                (d) All money invested via the Platform comes from legal sources and isn&apos;t the result of illicit activity.
               </p>
             </div>
           </section>
@@ -91,13 +91,13 @@ export default function TermsPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p>
-                <strong>4.1. Platform Characteristics:</strong> According to the Information Technology Act of 2000, Aarvasa is a "intermediary" and a provider of technology services. We offer an impartial platform for bringing together players in the real estate market. Unless otherwise specified in a separate, written agreement, we are not a real estate broker, developer, portfolio manager, or investment advisor.
+                <strong>4.1. Platform Characteristics:</strong> According to the Information Technology Act of 2000, Aarvasa is a &quot;intermediary&quot; and a provider of technology services. We offer an impartial platform for bringing together players in the real estate market. Unless otherwise specified in a separate, written agreement, we are not a real estate broker, developer, portfolio manager, or investment advisor.
               </p>
               <p>
                 <strong>4.2. Property Listings & Information:</strong> Since property listings are supplied by third parties, we have no control over their content. All information, including title, RERA registration, approvals, and physical condition, must be independently verified by users.
               </p>
               <p>
-                <strong>4.3. AR/VR Content:</strong> For visualization purposes, this content is a digital simulation. It shouldn't be taken as a to-scale or entirely accurate depiction of the finished property. There could be differences in views, colors, finishes, and sizes.
+                <strong>4.3. AR/VR Content:</strong> For visualization purposes, this content is a digital simulation. It shouldn&apos;t be taken as a to-scale or entirely accurate depiction of the finished property. There could be differences in views, colors, finishes, and sizes.
               </p>
               <p>
                 <strong>4.4. AI Insights:</strong> These computer-generated insights are predicated on past data and presumptions. They do not represent financial advice and are not a predictor of future market performance. Your own knowledgeable financial and legal advisors should be consulted before making any investment decisions.
@@ -119,9 +119,9 @@ export default function TermsPage() {
               <p>
                 <strong>5.3. Investment Structure:</strong> Generally, investments made possible by the Platform are set up as fractional ownership through an SPV. In this model:<br />
                 (a) You purchase securities in an SPV, such as shares or a partnership interest.<br />
-                (b) The underlying property's legal title is held by the SPV.<br />
+                (b) The underlying property&apos;s legal title is held by the SPV.<br />
                 (c) Through the SPV, you have indirect ownership.<br />
-                (d) You must carefully review the specific shareholders' agreement, LLP agreement, and private placement memorandum ("Offer Documents") for that SPV as they will govern all rights, obligations, and terms pertaining to the investment. The Offer Documents take precedence over this Agreement.
+                (d) You must carefully review the specific shareholders&apos; agreement, LLP agreement, and private placement memorandum (&quot;Offer Documents&quot;) for that SPV as they will govern all rights, obligations, and terms pertaining to the investment. The Offer Documents take precedence over this Agreement.
               </p>
               <p>
                 <strong>5.4. Required Compliance with KYC/AML:</strong><br />
@@ -150,12 +150,12 @@ export default function TermsPage() {
                 (a) Fraudulent, deceptive, or false may be posted, uploaded, or transmitted.<br />
                 (b) Violates the intellectual property rights or privacy/publicity rights of any third party.<br />
                 (c) Is hateful, discriminatory, pornographic, obscene, libelous, or defamatory.<br />
-                (d) Qualifies as "spam" or an unapproved commercial advertisement.
+                (d) Qualifies as &quot;spam&quot; or an unapproved commercial advertisement.
               </p>
               <p>
                 <strong>6.3. System Integrity:</strong> You are not allowed to:<br />
                 (a) Gather data from the Platform using any automated methods (such as spiders, bots, or scrapers).<br />
-                (b) Make an effort to decompile, reverse engineer, or otherwise find the Platform's source code.<br />
+                (b) Make an effort to decompile, reverse engineer, or otherwise find the Platform&apos;s source code.<br />
                 (c) Willfully introduce malware, viruses, or other harmful code.<br />
                 (d) Engage in any activity that places an unjustifiably high burden on our infrastructure.<br />
                 (e) Ignore any security measures that we have implemented.
@@ -190,7 +190,7 @@ export default function TermsPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p>
-                <strong>8.1. Ownership:</strong> The Platform and all related intellectual property rights are owned by Aarvasa and its licensors. You do not acquire any ownership rights under this agreement. Our registered trademarks are the name "Aarvasa" and its logo.
+                <strong>8.1. Ownership:</strong> The Platform and all related intellectual property rights are owned by Aarvasa and its licensors. You do not acquire any ownership rights under this agreement. Our registered trademarks are the name &quot;Aarvasa&quot; and its logo.
               </p>
               <p>
                 <strong>8.2. User Content License:</strong> In order to run and advertise the Platform, you give Aarvasa a perpetual, worldwide, non-exclusive, royalty-free, sublicensable license to use, reproduce, alter, display, and distribute your User Content.
@@ -210,7 +210,7 @@ export default function TermsPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p className="uppercase font-bold text-ink">
-                9.1 WARRANTY DISCLAIMER: ALL SERVICES AND THE PLATFORM ARE GIVEN "AS IS" AND "AS AVAILABLE." AARVASA DISCLAIMS ALL WARRANTIES, EXPRESS, IMPLIED, AND STATUTORY, INCLUDING BUT NOT LIMITED TO THE IMPLIED WARRANTIES OF NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND QUIET ENJOYMENT. WE DO NOT GUARANTEE THAT THE PLATFORM WILL BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE, OR THAT ANY INFORMATION (INCLUDING PROPERTY LISTINGS AND AI INSIGHTS) WILL BE ACCURATE OR RELIABLE.
+                9.1 WARRANTY DISCLAIMER: ALL SERVICES AND THE PLATFORM ARE GIVEN &quot;AS IS&quot; AND &quot;AS AVAILABLE.&quot; AARVASA DISCLAIMS ALL WARRANTIES, EXPRESS, IMPLIED, AND STATUTORY, INCLUDING BUT NOT LIMITED TO THE IMPLIED WARRANTIES OF NON-INFRINGEMENT, MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND QUIET ENJOYMENT. WE DO NOT GUARANTEE THAT THE PLATFORM WILL BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE, OR THAT ANY INFORMATION (INCLUDING PROPERTY LISTINGS AND AI INSIGHTS) WILL BE ACCURATE OR RELIABLE.
               </p>
               <p>
                 <strong>9.2 LIABILITY LIMITATION:</strong><br />
@@ -219,7 +219,7 @@ export default function TermsPage() {
                 (c) Particular Exclusions: This comprehensive limitation of liability covers all damages, including but not restricted to those resulting from unsuccessful transactions, disputes with other users, or losses on investments.
               </p>
               <p>
-                <strong>9.3. Indemnity:</strong> You agree to defend, indemnify, and hold harmless Aarvasa, its Affiliates, and their respective officers, directors, employees, and agents from and against any and all third-party claims, liabilities, damages, losses, and expenses (including reasonable attorneys' fees on a full indemnity basis) that arise out of or are related in any way to (a) your use of the Platform or access to it; (b) your User Content; (c) your breach of this Agreement; or (d) your violation of any law or third-party rights.
+                <strong>9.3. Indemnity:</strong> You agree to defend, indemnify, and hold harmless Aarvasa, its Affiliates, and their respective officers, directors, employees, and agents from and against any and all third-party claims, liabilities, damages, losses, and expenses (including reasonable attorneys&apos; fees on a full indemnity basis) that arise out of or are related in any way to (a) your use of the Platform or access to it; (b) your User Content; (c) your breach of this Agreement; or (d) your violation of any law or third-party rights.
               </p>
             </div>
           </section>
@@ -238,7 +238,7 @@ export default function TermsPage() {
               <p>
                 <strong>10.3 Dispute Settlement Process:</strong><br />
                 (a) Informal Negotiation: Prior to starting arbitration, the parties agree to try to resolve any disagreement amicably for at least thirty (30) days.<br />
-                (b) Binding Arbitration: Under the Indian Arbitration and Conciliation Act of 1996, any dispute or claim must be resolved by binding arbitration if negotiations are unsuccessful. A single arbitrator chosen by both parties will preside over the arbitration. Bhopal, Madhya Pradesh, will serve as the arbitration's seat and location. English will be the arbitration's language. The arbitrator's decision will be final and enforceable.
+                (b) Binding Arbitration: Under the Indian Arbitration and Conciliation Act of 1996, any dispute or claim must be resolved by binding arbitration if negotiations are unsuccessful. A single arbitrator chosen by both parties will preside over the arbitration. Bhopal, Madhya Pradesh, will serve as the arbitration&apos;s seat and location. English will be the arbitration&apos;s language. The arbitrator&apos;s decision will be final and enforceable.
               </p>
             </div>
           </section>
@@ -287,7 +287,7 @@ export default function TermsPage() {
                 <strong>12.6. Terms and Conditions:</strong> We reserve the right to change this agreement at any time. Any significant changes will be communicated to you via email or by posting the updated terms on the Platform. You agree to the changes if you keep using the Platform after receiving this notice.
               </p>
               <p>
-                <strong>12.7. Whole Agreement:</strong> This agreement replaces all previous agreements on the subject matter and represents the parties' final, comprehensive understanding.
+                <strong>12.7. Whole Agreement:</strong> This agreement replaces all previous agreements on the subject matter and represents the parties&apos; final, comprehensive understanding.
               </p>
             </div>
           </section>

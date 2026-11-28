@@ -32,7 +32,7 @@ export default function RefundPolicyPage() {
                 <li>No refund if 30+ buyer/tenant contacts have been reached.</li>
                 <li>The company may request documents to verify refund claims.</li>
                 <li>Refund approval is at the sole discretion of the company and is final.</li>
-                <li>Contact our support team for assistance (see "Contact Us" section).</li>
+                <li>Contact our support team for assistance (see &quot;Contact Us&quot; section).</li>
                 <li>All disputes are subject to exclusive court jurisdiction.</li>
               </ul>
             </div>
@@ -65,9 +65,9 @@ export default function RefundPolicyPage() {
               <ul className="list-disc pl-5 space-y-2">
                 <li>Subscription can be canceled anytime with a refund within 7 days if unused.</li>
                 <li>Once a package starts, cancellation or termination is not allowed.</li>
-                <li>If package activation is delayed by the user beyond 2 days post-payment, it's considered consumed — no refund.</li>
+                <li>If package activation is delayed by the user beyond 2 days post-payment, it&apos;s considered consumed — no refund.</li>
                 <li>No cancellation/refund is allowed once a package goes live on the platform.</li>
-                <li>Refunds, if any, are solely at the company's discretion and are final.</li>
+                <li>Refunds, if any, are solely at the company&apos;s discretion and are final.</li>
               </ul>
               <div className="mt-6 bg-claret/10 p-6 rounded-2xl border border-rule text-center">
                 <p className="font-bold text-ink uppercase tracking-wide">

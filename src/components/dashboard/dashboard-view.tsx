@@ -7,6 +7,7 @@ import {
   Building2, Heart, Loader2, Plus, Trash2, Edit, TrendingUp,
   LayoutDashboard, Sparkles, Star, BarChart3, UserCircle, Save, KeyRound,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { DbPropertyCard } from "@/components/property/db-property-card"
@@ -112,7 +113,7 @@ export function DashboardView({ userName, userRole }: { userName: string; userRo
       .map(([c, v]) => formatCurrency(v, c as "INR" | "AED"))
       .join(" · ") || "—"
 
-  const tabs: { id: Tab; label: string; icon: any }[] = [
+  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "properties", label: "My Properties", icon: Building2 },
     { id: "favorites", label: "Saved", icon: Heart },
@@ -287,7 +288,7 @@ export function DashboardView({ userName, userRole }: { userName: string; userRo
                     <Heart className="mx-auto mb-4 h-12 w-12 text-ink-muted" />
                     <h3 className="text-lg font-bold text-ink">No saved properties</h3>
                     <p className="mt-2 text-sm text-ink-muted">
-                      Browse listings and save properties you're interested in.
+                      Browse listings and save properties you&apos;re interested in.
                     </p>
                     <Button asChild variant="gold" size="sm" className="mt-4 gap-2 rounded-lg">
                       <Link href="/listings">

@@ -82,8 +82,10 @@ export const propertyFiltersSchema = z.object({
   maxPrice: z.coerce.number().optional(),
   bedrooms: z.coerce.number().int().optional(),
   minRoi: z.coerce.number().optional(),
-  verified: z.coerce.boolean().optional(),
-  featured: z.coerce.boolean().optional(),
+  // Query-string booleans: "false" must mean false. z.coerce.boolean() turned any
+  // non-empty string, "false" included, into true.
+  verified: z.stringbool().optional(),
+  featured: z.stringbool().optional(),
   status: PropertyStatusEnum.optional(),
   search: z.string().optional(),
   sortBy: z.enum(["price_asc", "price_desc", "roi_desc", "newest", "featured"]).default("newest"),
@@ -103,4 +105,6 @@ export type CreatePropertyInput = z.input<typeof createPropertySchema>;
 export type UpdatePropertyInput = z.input<typeof updatePropertySchema>;
 export type OwnerListingAction = z.infer<typeof ownerListingActionSchema>["action"];
 export type PropertyFilters = z.input<typeof propertyFiltersSchema>;
+/** What the listing query receives: the schema's parsed output, not the raw query. */
+export type ParsedPropertyFilters = z.output<typeof propertyFiltersSchema>;
 export type InquiryInput = z.input<typeof inquirySchema>;

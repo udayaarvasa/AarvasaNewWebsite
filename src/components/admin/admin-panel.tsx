@@ -6,6 +6,7 @@ import {
   Star, Trash2, TrendingUp, Users, BarChart3, CheckCircle2, XCircle,
   Sparkles, Box,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import toast from "react-hot-toast"
@@ -26,9 +27,13 @@ interface AdminStats {
   featuredProperties: number
   portfolioValue: number
   usersByRole: Record<string, number>
-  recentProperties: any[]
-  recentUsers: any[]
+  recentProperties: RecentProperty[]
+  recentUsers: RecentUser[]
 }
+
+/** The fields /api/admin/stats returns for its recent lists, as rendered below. */
+type RecentProperty = { id: string; title: string; city: string; price: number; country?: string | null; createdAt: string }
+type RecentUser = { id: string; name: string | null; email: string; role: string }
 
 interface AdminUser {
   id: string
@@ -202,7 +207,7 @@ export function AdminPanel({ mediaEnabled = true }: { mediaEnabled?: boolean } =
     }
   }
 
-  const tabs: { id: Tab; label: string; icon: any }[] = [
+  const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
     { id: "overview", label: "Overview", icon: BarChart3 },
     { id: "users", label: "Users", icon: Users },
     { id: "properties", label: "Properties", icon: Building2 },
@@ -321,7 +326,7 @@ export function AdminPanel({ mediaEnabled = true }: { mediaEnabled?: boolean } =
                   <Card className="border-rule bg-paper-raised p-6">
                     <h3 className="mb-4 text-lg font-bold text-ink">Recent Properties</h3>
                     <div className="space-y-3">
-                      {stats.recentProperties.map((p: any) => (
+                      {stats.recentProperties.map((p) => (
                         <div key={p.id} className="flex items-center justify-between rounded-xl border border-rule p-3">
                           <div>
                             <p className="text-sm font-semibold text-ink">{p.title}</p>
@@ -336,7 +341,7 @@ export function AdminPanel({ mediaEnabled = true }: { mediaEnabled?: boolean } =
                   <Card className="border-rule bg-paper-raised p-6">
                     <h3 className="mb-4 text-lg font-bold text-ink">Recent Users</h3>
                     <div className="space-y-3">
-                      {stats.recentUsers.map((u: any) => (
+                      {stats.recentUsers.map((u) => (
                         <div key={u.id} className="flex items-center justify-between rounded-xl border border-rule p-3">
                           <div>
                             <p className="text-sm font-semibold text-ink">{u.name || "—"}</p>

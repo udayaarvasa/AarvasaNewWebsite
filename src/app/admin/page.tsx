@@ -14,7 +14,7 @@ export default async function AdminPage() {
   if (!session?.user?.id) redirect("/login?callbackUrl=/admin")
 
   // Double-check role server-side (middleware also guards this)
-  if ((session.user as any).role !== "ADMIN") {
+  if (session.user.role !== "ADMIN") {
     redirect("/dashboard")
   }
 

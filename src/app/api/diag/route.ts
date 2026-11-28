@@ -4,9 +4,13 @@ import { diagAccess } from "@/lib/diag-access"
 
 // Reduce the driver error to a coarse cause. This is safe to expose publicly —
 // unlike the raw message, which embeds the database hostname.
-function classify(error: any): string {
-  const code = error?.errorCode ?? error?.code
-  const message = String(error?.message ?? "")
+/** The fields Prisma's errors may carry; everything else about the thrown value is unknown. */
+type DriverError = { errorCode?: string; code?: string; message?: string; meta?: unknown }
+const asDriverError = (error: unknown): DriverError => (typeof error === "object" && error !== null ? (error as DriverError) : {})
+
+function classify(error: DriverError): string {
+  const code = error.errorCode ?? error.code
+  const message = String(error.message ?? "")
 
   if (code === "P1001" || /can't reach database server/i.test(message)) return "unreachable"
   if (code === "P1000" || /authentication failed/i.test(message)) return "auth_failed"
@@ -47,18 +51,19 @@ export async function GET(req: Request) {
     // Try a simple raw query to test database connectivity
     await prisma.$queryRaw`SELECT 1`
     diag.dbConnectionStatus = "success"
-  } catch (error: any) {
+  } catch (thrown) {
+    const error = asDriverError(thrown)
     diag.dbConnectionStatus = "failed"
     // Connection failures surface as PrismaClientInitializationError, which carries
     // `errorCode` — not the `code` that PrismaClientKnownRequestError uses. Read both.
-    diag.dbErrorCode = error?.errorCode ?? error?.code ?? null
+    diag.dbErrorCode = error.errorCode ?? error.code ?? null
     diag.dbErrorKind = classify(error)
     if (detailed) {
       diag.dbError = {
-        message: error?.message,
-        errorCode: error?.errorCode,
-        code: error?.code,
-        meta: error?.meta,
+        message: error.message,
+        errorCode: error.errorCode,
+        code: error.code,
+        meta: error.meta,
       }
     }
   }

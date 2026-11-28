@@ -1,7 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isPubliclyVisible, publicListingWhere } from "@/lib/listing-visibility";
 import { listingEditData, newListingData, ownerTransition, type OwnerListingAction } from "@/lib/listing-moderation";
-import type { PropertyFilters, CreatePropertyInput, UpdatePropertyInput } from "@/lib/validations/property";
+import type { ParsedPropertyFilters, CreatePropertyInput, UpdatePropertyInput } from "@/lib/validations/property";
 import {
   PRIVILEGED_OWNER_SELECT,
   PUBLIC_PROPERTY_SELECT,
@@ -43,7 +44,7 @@ const PROPERTY_SELECT = {
 
 // ─── Get paginated properties with filters ─────────────────────────────────
 
-export async function getProperties(filters: PropertyFilters, userId?: string) {
+export async function getProperties(filters: ParsedPropertyFilters, userId?: string) {
   const {
     city, propertyType, minPrice, maxPrice, bedrooms,
     minRoi, verified, featured,
@@ -53,7 +54,7 @@ export async function getProperties(filters: PropertyFilters, userId?: string) {
   // The public catalogue: active, non-hidden listings only. A `status` filter
   // from the query string is deliberately ignored here — it let anyone list
   // inactive listings. Admins use /api/admin/properties.
-  const where: any = { ...publicListingWhere() };
+  const where: Prisma.PropertyWhereInput = { ...publicListingWhere() };
 
   if (city) where.city = { contains: city, mode: "insensitive" };
   if (propertyType) where.propertyType = propertyType;
@@ -72,7 +73,7 @@ export async function getProperties(filters: PropertyFilters, userId?: string) {
     ];
   }
 
-  const orderBy: any =
+  const orderBy: Prisma.PropertyOrderByWithRelationInput =
     sortBy === "price_asc" ? { price: "asc" }
     : sortBy === "price_desc" ? { price: "desc" }
     : sortBy === "roi_desc" ? { roi: "desc" }
@@ -90,13 +91,13 @@ export async function getProperties(filters: PropertyFilters, userId?: string) {
   let favoritedIds = new Set<string>();
   if (userId) {
     const favs = await prisma.favorite.findMany({
-      where: { userId, propertyId: { in: rawProperties.map((p: any) => p.id) } },
+      where: { userId, propertyId: { in: rawProperties.map((p) => p.id) } },
       select: { propertyId: true },
     });
-    favoritedIds = new Set(favs.map((f: any) => f.propertyId));
+    favoritedIds = new Set(favs.map((f) => f.propertyId));
   }
 
-  const properties = rawProperties.map((p: any) =>
+  const properties = rawProperties.map((p) =>
     toPublicProperty({
       ...p,
       createdAt: p.createdAt.toISOString(),
@@ -248,7 +249,7 @@ export async function getUserProperties(ownerId: string) {
     select: PROPERTY_SELECT,
     orderBy: { createdAt: "desc" },
   });
-  return properties.map((p: any) => ({
+  return properties.map((p) => ({
     ...p,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -288,7 +289,7 @@ export async function getUserFavorites(userId: string) {
     include: { property: { select: PUBLIC_PROPERTY_SELECT } },
     orderBy: { createdAt: "desc" },
   });
-  return favs.map((f: any) =>
+  return favs.map((f) =>
     toPublicProperty({
       ...f.property,
       createdAt: f.property.createdAt.toISOString(),

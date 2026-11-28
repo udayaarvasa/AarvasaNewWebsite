@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p>
-                Aarvasa Innovations Private Limited ("Aarvasa", "we", "us", or "our") is committed to protecting your privacy when using our website, apps, APIs, or services ("Services"). By using our Services, you consent to this Privacy Policy. If you disagree, do not use our Services. This policy works alongside our Terms of Service.
+                Aarvasa Innovations Private Limited (&quot;Aarvasa&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is committed to protecting your privacy when using our website, apps, APIs, or services (&quot;Services&quot;). By using our Services, you consent to this Privacy Policy. If you disagree, do not use our Services. This policy works alongside our Terms of Service.
               </p>
             </div>
           </section>
@@ -160,7 +160,7 @@ export default function PrivacyPolicyPage() {
               <div>
                 <strong className="text-ink">California (CCPA):</strong>
                 <ul className="list-disc pl-5 mt-2 space-y-1">
-                  <li>Opt out of data "sales" (we don't sell).</li>
+                  <li>Opt out of data &quot;sales&quot; (we don&apos;t sell).</li>
                   <li>Submit requests via privacy.aarvasa.com/ccpa</li>
                 </ul>
               </div>
@@ -175,7 +175,7 @@ export default function PrivacyPolicyPage() {
               This version replaces all previous editions.
             </p>
             <p className="text-ink-muted text-sm">
-              © 2024 Aarvasa Technologies Pvt. Ltd. All rights reserved. "Aarvasa" and the lotus symbol are trademarks.
+              © 2024 Aarvasa Technologies Pvt. Ltd. All rights reserved. &quot;Aarvasa&quot; and the lotus symbol are trademarks.
             </p>
           </div>
         </div>

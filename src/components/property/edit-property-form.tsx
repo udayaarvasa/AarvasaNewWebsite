@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
+import type { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2, Save, ArrowLeft } from "lucide-react"
 import toast from "react-hot-toast"
@@ -99,7 +100,7 @@ export function EditPropertyForm({ propertyId }: EditPropertyFormProps) {
     fetchProperty()
   }, [propertyId, reset, router])
 
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: z.output<typeof updatePropertySchema>) => {
     setLoading(true)
     try {
       const payload = { ...data, images, amenities: selectedAmenities }

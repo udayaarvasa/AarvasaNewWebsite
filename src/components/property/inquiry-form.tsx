@@ -54,7 +54,7 @@ export function InquiryForm({ propertyId, propertyTitle }: { propertyId: string;
         </div>
         <h3 className="text-lg font-bold text-emerald-800">Inquiry Sent!</h3>
         <p className="mt-2 text-sm text-emerald-600">
-          We'll get back to you about <strong>{propertyTitle}</strong> shortly.
+          We&apos;ll get back to you about <strong>{propertyTitle}</strong> shortly.
         </p>
         <button
           onClick={() => setSubmitted(false)}
