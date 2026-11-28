@@ -45,6 +45,12 @@ export type XrExperience = {
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
+/** True only when a scale is stated, with both factors positive and finite. */
+export function isStatedXrScale(scale: unknown): scale is XrScale {
+  const s = scale as Partial<XrScale> | null;
+  return Boolean(s) && finite(s!.metersPerUnit) && finite(s!.previewScale);
+}
+
 /** Keeps a scale only if both factors are positive and finite; otherwise the deterministic default. */
 export function normalizeXrScale(scale: unknown): XrScale {
   const s = scale as Partial<XrScale> | null;

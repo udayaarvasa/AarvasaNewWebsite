@@ -278,6 +278,40 @@ describe("project page: XR entry points", () => {
     assert.equal(projectViewerConfig(optedOut, "development")?.xr, null);
   });
 
+  /* An approved public model, as the release records hold them: served from the
+     production model CDN (or /media in development), not from the media pipeline. */
+  const approvedSite = (xr?: NonNullable<Project["immersive"]>["xr"]): Project => ({
+    ...withModel,
+    immersive: { ...withModel.immersive!, hosting: "site", xr },
+  });
+
+  it("an approved public model offers no XR until its record opts in", () => {
+    assert.equal(projectViewerConfig(approvedSite(undefined), "production")?.xr ?? null, null);
+    assert.equal(projectViewerConfig(approvedSite(undefined), "development")?.xr ?? null, null);
+  });
+
+  it("an approved public model that opts in without a stated scale stays viewer-only", () => {
+    // Units are never assumed: a 1:1 default would misplace a model exported in other units.
+    const noScale = approvedSite({ modes: ["ar", "vr"] });
+    assert.ok(projectViewerConfig(noScale, "production"), "the 3D viewer is unaffected");
+    assert.equal(projectViewerConfig(noScale, "production")?.xr ?? null, null);
+    const badScale = approvedSite({ modes: ["ar"], scale: { metersPerUnit: 0, previewScale: 1 } });
+    assert.equal(projectViewerConfig(badScale, "production")?.xr ?? null, null);
+  });
+
+  it("an approved public model that opts in with a stated scale offers XR on the same model URL", () => {
+    const config = projectViewerConfig(approvedSite({ modes: ["ar"], scale: { metersPerUnit: 10, previewScale: 0.01 } }), "development");
+    assert.deepEqual(config?.xr?.modes, ["ar"]);
+    assert.deepEqual(config?.xr?.scale, { metersPerUnit: 10, previewScale: 0.01 });
+    assert.equal(config?.xr?.source.url, config?.source.url);
+    assert.equal(config?.xr?.placeholder, false);
+  });
+
+  it("a placeholder never offers XR in production, opted in or not", () => {
+    const placeholder: Project = { ...withModel, immersive: { ...withModel.immersive!, review: "placeholder" } };
+    assert.equal(projectViewerConfig(placeholder, "production"), null);
+  });
+
   it("offers no XR for a project with no model at all", () => {
     assert.equal(projectViewerConfig({ ...reef, immersive: undefined }, "development"), null);
   });

@@ -3,7 +3,7 @@ import { MEDIA_KEY_PATTERN, publishedObjectMetadata } from "../../../shared/medi
 import type { Project } from "../project-types";
 import { MEDIA_CDN_ORIGIN, PUBLIC_MODEL_ORIGIN } from "./media-origin";
 import type { ViewerLighting, ViewerSource } from "./types";
-import { xrExperienceFor, type XrExperience } from "./xr-contract";
+import { isStatedXrScale, xrExperienceFor, type XrExperience } from "./xr-contract";
 
 /**
  * Maps a project's immersive media (manifest-shaped object keys) to what the
@@ -78,9 +78,12 @@ export function projectViewerConfig(
         }
       : null,
     // The same published URL the 3D viewer loads, re-checked against the media policy.
-    // AR/VR is offered from the media CDN only; a site-hosted model is viewer-only.
+    // An approved public model is served from the content-addressed production model
+    // CDN, so it may offer AR/VR too, but only when its record opts in AND states its
+    // scale: its units are never assumed (HOLM's export is in decametres), and a
+    // wrong default would place a building at the wrong size in someone's room.
     ...(media.lighting ? { lighting: media.lighting } : {}),
-    xr: siteHosted ? null : xrExperienceFor({
+    xr: siteHosted && !isStatedXrScale(media.xr?.scale) ? null : xrExperienceFor({
       source,
       modes: media.xr?.modes ?? [],
       scale: media.xr?.scale,
