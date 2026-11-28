@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Box, Loader2, Maximize2, Minimize2, Pause, Play, RotateCcw, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
+import { Box, Footprints, Loader2, Maximize2, Minimize2, Pause, Play, RotateCcw, TriangleAlert, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -15,6 +15,7 @@ import {
   subscribeReducedMotion,
 } from "@/lib/viewer/capabilities";
 import { sourceFromKey, sourceKey } from "@/lib/viewer/source";
+import { GUIDED_TOUR_DWELL_MS, MODEL_VIEWS, nextTourStep, tourCaption } from "@/lib/viewer/guided-tour";
 import { readViewerTheme } from "@/lib/viewer/theme";
 import type { LoadProgress, ViewerEngine, ViewerLighting, ViewerSource, ViewerStatus } from "@/lib/viewer/types";
 
@@ -234,6 +235,22 @@ export function Aarvasa3DViewer({
     engine?.setMotion({ autoRotate: autoRotate || orbiting, reducedMotion });
   }, [engine, autoRotate, orbiting, reducedMotion]);
 
+  /* The guided tour: each named view in turn, then the opening view. Any touch,
+     click or key on the viewer hands control straight back to the visitor. */
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (tourStep === null || !engine) return;
+    const view = MODEL_VIEWS[tourStep];
+    engine.setView(view.yaw, view.pitch);
+    const timer = window.setTimeout(() => {
+      const next = nextTourStep(tourStep, MODEL_VIEWS.length);
+      if (next === null) engine.resetView();
+      setTourStep(next);
+    }, GUIDED_TOUR_DWELL_MS);
+    return () => window.clearTimeout(timer);
+  }, [tourStep, engine]);
+  const touring = tourStep !== null;
+
   const status: ViewerStatus = (() => {
     switch (phase.status) {
       case "idle":
@@ -288,6 +305,8 @@ export function Aarvasa3DViewer({
       aria-label={label}
       aria-roledescription={words.role}
       aria-busy={status === "loading"}
+      onPointerDownCapture={touring ? () => setTourStep(null) : undefined}
+      onKeyDownCapture={touring ? () => setTourStep(null) : undefined}
       className={cn(
         "relative isolate aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-background text-foreground sm:aspect-video",
         "has-[canvas:focus-visible]:ring-2 has-[canvas:focus-visible]:ring-ring",
@@ -442,6 +461,7 @@ export function Aarvasa3DViewer({
                   type="button"
                   onClick={() => {
                     setOrbiting(false);
+                    setTourStep(null);
                     engine?.setView(v.yaw, v.pitch);
                   }}
                   className="shrink-0 rounded-full px-2 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-foreground/10 sm:px-2.5"
@@ -452,11 +472,29 @@ export function Aarvasa3DViewer({
               {/* No orbit under reduced motion: the controls would (rightly)
                   refuse to animate it, and a button that does nothing is worse
                   than none. Presets still work; they jump instead of easing. */}
+              {/* Hidden under reduced motion for the same reason as the orbit. */}
+              {!reducedMotion && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOrbiting(false);
+                  setTourStep(0);
+                }}
+                aria-label="Guided tour of the model's views"
+                className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-foreground/10 sm:px-2.5"
+              >
+                <Footprints className="h-3 w-3" aria-hidden />
+                Tour
+              </button>
+              )}
               {!reducedMotion && (
               <button
                 type="button"
                 aria-pressed={orbiting}
-                onClick={() => setOrbiting((o) => !o)}
+                onClick={() => {
+                  setTourStep(null);
+                  setOrbiting((o) => !o);
+                }}
                 aria-label={orbiting ? "Stop the 360° orbit" : "Orbit 360°"}
                 className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold text-[var(--action-ink)] [background:var(--action)] sm:px-2.5"
               >
@@ -473,6 +511,15 @@ export function Aarvasa3DViewer({
         </>
       )}
 
+      {touring && (
+        <p className="pointer-events-none absolute bottom-14 left-1/2 z-[1] max-w-[calc(100%-1.5rem)] -translate-x-1/2 truncate rounded-full bg-[var(--glass-strong)] px-3 py-1.5 text-[11px] font-semibold text-foreground backdrop-blur-md">
+          Guided tour · {tourCaption(MODEL_VIEWS, tourStep)} · <span className="pointer-coarse:hidden">click</span><span className="hidden pointer-coarse:inline">tap</span> to take over
+        </p>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {touring ? `Guided tour: ${tourCaption(MODEL_VIEWS, tourStep)}` : ""}
+      </p>
+
       {/* Last, so it sits above the loading and error panels. */}
       {hasContent && engine && overlay?.(engine, status)}
 
@@ -488,13 +535,6 @@ function progressText(p: LoadProgress): string {
   return p.fraction !== null ? `${Math.round(p.fraction * 100)}%` : `${(p.bytes / 1_000_000).toFixed(1)} MB`;
 }
 
-/** The named views offered for a model. Pitch is clamped to the orbit limits. */
-const MODEL_VIEWS = [
-  { label: "Front", yaw: 0, pitch: 10 },
-  { label: "Side", yaw: 90, pitch: 10 },
-  { label: "Rear", yaw: 180, pitch: 10 },
-  { label: "Above", yaw: 35, pitch: 60 },
-] as const;
 
 function Panel({
   icon,
