@@ -22,8 +22,20 @@ async function files(dir: string, match: (p: string) => boolean): Promise<string
 }
 
 test("REEF media in public/ belongs only to projects with a permission entry", async () => {
+  const src = await readFile(join(root, "src/lib/projects.ts"), "utf8");
+  const block = src.match(/const IMAGERY_PERMISSION: Readonly<Record<string, string>> = \{([^}]*)\};/);
+  assert.ok(block, "IMAGERY_PERMISSION exists");
+  const permittedProjects = new Set(
+    [...block[1].matchAll(/"([a-z0-9-]+)":/g)].map((match) => match[1]),
+  );
   const served = await files(join(root, "public"), (p) => /reef/i.test(p.slice(root.length)));
-  const uncleared = served.filter((p) => !/public\/(images\/reef-(99[6789]|1000)\/|reef\/reef-996-)/.test(p));
+  const uncleared = served.filter((p) => {
+    const relativePath = p.slice(root.length);
+    if (/public\/(images\/reef-(99[6789]|1000)\/|reef\/reef-996-)/.test(relativePath)) return false;
+
+    const guide = relativePath.match(/^public\/brochures\/(reef-[a-z0-9-]+)\.pdf$/);
+    return !guide || !permittedProjects.has(guide[1]);
+  });
   assert.deepEqual(uncleared, []);
 });
 
