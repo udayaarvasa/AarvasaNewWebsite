@@ -158,7 +158,7 @@ export function ChatInterface({ initialPrompt }: { initialPrompt?: string }) {
       role: "assistant",
       content:
         "Welcome to the **Aarvasa advisor**. I answer from the **specification, developer filings and locality data** behind the listings on this platform. Ask about a city, a budget, a configuration or a specific project — payment schedules, approvals, areas and handover dates. I do not forecast prices or quote returns.",
-      timestamp: Date.now(),
+      timestamp: 0, // fixed: only feeds the React key; a clock read here is impure and differs between server and client
     },
   ]);
   const [input, setInput] = useState(initialPrompt || "");

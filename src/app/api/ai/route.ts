@@ -14,7 +14,6 @@ import { apiCache } from "@/lib/ai/cache";
  */
 export async function GET() {
   const providers = getProviderStatus();
-  const hasGemini = !!process.env.GEMINI_API_KEY;
   const cacheStats = apiCache.stats();
 
   return NextResponse.json({

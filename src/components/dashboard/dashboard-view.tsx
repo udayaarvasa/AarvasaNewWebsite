@@ -111,9 +111,6 @@ export function DashboardView({ userName, userRole }: { userName: string; userRo
     Object.entries(valueByCurrency)
       .map(([c, v]) => formatCurrency(v, c as "INR" | "AED"))
       .join(" · ") || "—"
-  const avgRoi = myProperties.length
-    ? myProperties.reduce((sum, p) => sum + p.roi, 0) / myProperties.length
-    : 0
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },

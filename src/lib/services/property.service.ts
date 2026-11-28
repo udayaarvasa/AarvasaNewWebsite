@@ -1,4 +1,3 @@
-// @ts-ignore
 import { prisma } from "@/lib/prisma";
 import { isPubliclyVisible, publicListingWhere } from "@/lib/listing-visibility";
 import { listingEditData, newListingData, ownerTransition, type OwnerListingAction } from "@/lib/listing-moderation";

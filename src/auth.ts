@@ -6,6 +6,7 @@ import Google from "next-auth/providers/google"
 import { isCompromisedPassword } from "@/lib/compromised-passwords"
 import bcrypt from "bcryptjs"
 import { googleControlsEmail } from "@/lib/google-email-ownership"
+import type { UserRole } from "@/types/next-auth"
 // Removed Prisma type imports for local build compatibility
 
 /**
@@ -172,7 +173,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async jwt({ token, user, trigger, session }) {
       if (user) {
-        token.role = (user as any).role;
+        token.role = user.role;
         token.id = user.id;
         token.epoch = SESSION_EPOCH;
       }
@@ -185,7 +186,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, token }) {
       if (token && session?.user) {
-        session.user.role = token.role as any;
+        session.user.role = (token.role as UserRole | undefined) ?? "USER";
         session.user.id = token.id as string;
       }
       return session;

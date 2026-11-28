@@ -1,6 +1,6 @@
 // ─── Advisor prompt ──────────────────────────────────────────────────────────
 
-import type { ChatMessage, QueryParameters, AggregatedResult } from "./types";
+import type { ChatMessage, QueryParameters } from "./types";
 
 /**
  * Who the advisor is, and what it may say.

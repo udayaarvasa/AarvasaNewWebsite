@@ -3,9 +3,9 @@
 
 import type {
   QueryParameters, NormalizedProperty, AggregatedResult,
-  SourceSummary, MatchedProperty, DataSource,
+  SourceSummary, MatchedProperty,
 } from "./types";
-import { filterProperties, formatPropertiesForPrompt } from "./property-filter";
+import { filterProperties } from "./property-filter";
 import { fetchExternalData, getMarketIntelligence } from "./external-sources";
 import { apiCache, buildCacheKey } from "./cache";
 

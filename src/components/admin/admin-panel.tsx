@@ -1,11 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Image from "next/image"
 import {
   Building2, Heart, Loader2, MessageSquare, Shield, ShieldCheck,
   Star, Trash2, TrendingUp, Users, BarChart3, CheckCircle2, XCircle,
-  Sparkles, ChevronDown, AlertTriangle, Box,
+  Sparkles, Box,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"

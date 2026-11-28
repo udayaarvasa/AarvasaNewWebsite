@@ -2,8 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft, Bath, BedDouble, Brain, Calculator, CalendarClock,
-  CheckCircle2, Heart, Map, MapPin, Maximize, Ruler, Share2, ShieldCheck,
+  ArrowLeft, Bath, BedDouble, Calculator,
+  CheckCircle2, Heart, MapPin, Ruler, Share2, ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

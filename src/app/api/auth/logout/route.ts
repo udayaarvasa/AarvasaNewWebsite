@@ -2,12 +2,7 @@ import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
-  let cookieStore: any;
-  try {
-    cookieStore = await cookies();
-  } catch {
-    cookieStore = cookies();
-  }
+  const cookieStore = await cookies();
 
   const cookiesToDelete = [
     "authjs.session-token",
@@ -24,7 +19,7 @@ export async function GET(request: NextRequest) {
   for (const cookieName of cookiesToDelete) {
     try {
       cookieStore.delete(cookieName);
-    } catch (e) {
+    } catch {
       // Ignore errors if delete fails
     }
   }
