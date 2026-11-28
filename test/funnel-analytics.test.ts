@@ -6,6 +6,13 @@ import {
   sanitizeFunnelEvent,
   trackFunnelEvent,
 } from "../src/lib/analytics/funnel.ts";
+import {
+  clearFunnelBufferForTest,
+  readFunnelEvents,
+  recordFunnelEvent,
+  summarizeTraction,
+  TRACTION_KPI_DEFINITIONS,
+} from "../src/lib/analytics/store.ts";
 
 test("funnel analytics strips unknown keys and PII, keeping only allow-listed props", () => {
   const evt = sanitizeFunnelEvent("enquiry_submitted", {
@@ -57,4 +64,21 @@ test("funnel analytics deduplicates identical events within the window", () => {
     globalThis.dispatchEvent = origDispatch;
     globalThis.CustomEvent = origCustomEvent;
   }
+});
+
+test("analytics store records, persists, and summarizes traction without inventing figures", () => {
+  clearFunnelBufferForTest();
+  const e1 = sanitizeFunnelEvent("property_detail_view", { project: "reef-997-dubai-islands", journey: "buyer" }, 1000)!;
+  const e2 = sanitizeFunnelEvent("enquiry_submitted", { project: "reef-997-dubai-islands", journey: "buyer" }, 2000)!;
+  recordFunnelEvent(e1);
+  recordFunnelEvent(e2);
+
+  const events = readFunnelEvents();
+  assert.equal(events.length, 2);
+  const summary = summarizeTraction(events);
+  assert.equal(summary.totalEvents, 2);
+  assert.equal(summary.byEvent.property_detail_view, 1);
+  assert.equal(summary.byEvent.enquiry_submitted, 1);
+  assert.equal(summary.leadConversionRate, 1);
+  assert.ok(TRACTION_KPI_DEFINITIONS.length >= 6);
 });

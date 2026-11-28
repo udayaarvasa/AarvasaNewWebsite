@@ -15,6 +15,9 @@ import { cn } from "@/lib/utils";
 
 const PROPERTY_TYPES = [
   { value: "APARTMENT", label: "Apartment" },
+  { value: "1BHK", label: "1 BHK" },
+  { value: "2BHK", label: "2 BHK" },
+  { value: "3BHK", label: "3+ BHK" },
   { value: "VILLA", label: "Villa" },
   { value: "STUDIO", label: "Studio" },
   { value: "PENTHOUSE", label: "Penthouse" },

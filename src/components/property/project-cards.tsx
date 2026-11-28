@@ -44,7 +44,7 @@ export async function ProjectCards({ query = {} }: { query?: ProjectQuery } = {}
         const isPlanCover = !coverImage && !project.images[0] && !!project.planImages[0];
         const hasModel = withModel.has(project.slug);
         const entryPrice = projectPriceForQuery(project, query);
-        const specific = Boolean(query.bedrooms || /^(STUDIO|VILLA|PENTHOUSE)$/i.test(query.propertyType ?? ""));
+        const specific = Boolean(query.bedrooms || /^(STUDIO|VILLA|PENTHOUSE|1BHK|2BHK|3BHK)$/i.test(query.propertyType ?? ""));
         const price =
           entryPrice && entryPrice > 0
             ? formatCompact(entryPrice, project.currency)

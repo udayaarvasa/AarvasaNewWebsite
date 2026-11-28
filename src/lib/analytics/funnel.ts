@@ -96,5 +96,20 @@ export function trackFunnelEvent(
   const target = globalThis as unknown as Partial<EventTarget>;
   if (typeof target.dispatchEvent !== "function" || typeof CustomEvent !== "function") return false;
   target.dispatchEvent(new CustomEvent<FunnelEvent>(FUNNEL_EVENT_TYPE, { detail: event }));
+
+  // Deliver to first-party collector when running in a browser context.
+  if (typeof window !== "undefined") {
+    const payload = JSON.stringify({ name: event.name, props: event.props });
+    if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+      navigator.sendBeacon("/api/analytics/events", new Blob([payload], { type: "application/json" }));
+    } else if (typeof fetch === "function") {
+      void fetch("/api/analytics/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  }
   return true;
 }

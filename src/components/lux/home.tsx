@@ -506,10 +506,16 @@ export function ClosingInvitation() {
         </FadeUp>
         <FadeUp delay={0.45} className="mt-10 flex flex-wrap justify-center gap-3">
           <GoldButton href="/listings">Explore properties</GoldButton>
+          <GhostButton href="/developers">
+            List a project <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </GhostButton>
           <GhostButton href="/contact">
             Talk to the desk <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </GhostButton>
         </FadeUp>
+        <p className="mt-6 text-[12px] tracking-[0.08em] text-stage-muted">
+          Active markets: Dubai &amp; Bhopal · Coming soon to additional cities as verified developments onboard.
+        </p>
       </Container>
     </section>
   );
