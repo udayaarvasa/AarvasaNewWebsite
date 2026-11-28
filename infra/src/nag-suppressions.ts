@@ -60,6 +60,20 @@ export function applyNagSuppressions(stacks: {
     });
   }
 
+  /* aws-cdk-lib 2.278 added nodejs26.x, so AwsSolutions-L1 now reports the
+     24.x functions as behind. They stay on 24.x on purpose: the worker and
+     sweeper bundles are built for it (scripts/bundle-processing.sh,
+     --target=node24) and the stack tests assert it. Moving to 26.x is its own
+     change, made with the bundle target and tested together, not a side effect
+     of a library bump. This stack is not deployed. */
+  for (const fn of ["WorkerFunction", "SweeperFunction"]) {
+    Validations.of(resourceOf(processing.node.findChild(fn))).acknowledge({
+      id: "AwsSolutions::AwsSolutions-L1",
+      reason:
+        "Pinned to nodejs24.x, the runtime the bundles target (esbuild --target=node24) and the tests assert; an upgrade to nodejs26.x is a separate, tested change.",
+    });
+  }
+
   /* An adopted artifact bucket is not a resource in this template, so it has
      no findings to acknowledge — and resourceOf would not resolve it. */
   const ownBuckets = [storage.ingestBucket, storage.publishedBucket];
