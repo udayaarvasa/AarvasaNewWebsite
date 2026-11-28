@@ -98,6 +98,8 @@ test("configuration filters do not label every apartment as a studio or villa", 
     { type: "4BR", label: "4 Bedroom Sky Villa", bedrooms: 4, fromPrice: 0 },
   ] } as Project;
   assert.equal(matchesProjectQuery(mixed, { propertyType: "STUDIO" }), true);
+  assert.equal(matchesProjectQuery(mixed, { propertyType: "1BHK" }), true);
+  assert.equal(matchesProjectQuery(mixed, { propertyType: "2BHK" }), false);
   assert.equal(matchesProjectQuery(mixed, { propertyType: "VILLA" }), true);
   assert.equal(matchesProjectQuery(mixed, { propertyType: "VILLA", maxPrice: "20000000" }), false);
   assert.equal(matchesProjectQuery(mixed, { bedrooms: "1", maxPrice: "20000000" }), false);

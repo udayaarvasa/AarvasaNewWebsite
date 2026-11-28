@@ -14,16 +14,22 @@ export type ProjectQuery = Partial<
 >;
 
 const PLOT_TYPES = new Set(["PLOT", "LAND"]);
-const HOME_TYPES = new Set(["APARTMENT", "STUDIO", "PENTHOUSE", "VILLA"]);
+const HOME_TYPES = new Set(["APARTMENT", "STUDIO", "PENTHOUSE", "VILLA", "1BHK", "2BHK", "3BHK"]);
+
+function parseBhkType(type?: string): number | null {
+  const m = type?.trim().toUpperCase().match(/^(\d+)BHK$/);
+  return m ? Number(m[1]) : null;
+}
 
 /** A project's entry price in rupees, so it compares with the rail's INR bounds. */
 export function projectPriceForQuery(p: Project, q: ProjectQuery): number | null {
   const type = q.propertyType?.trim().toUpperCase();
-  const beds = Number(q.bedrooms);
+  const bhkType = parseBhkType(type);
+  const beds = bhkType ?? Number(q.bedrooms);
   const special = type === "STUDIO" || type === "VILLA" || type === "PENTHOUSE";
   if (special || beds > 0) {
     const prices = p.unitTypes.filter(u =>
-      (!(beds > 0) || u.bedrooms >= beds) &&
+      (!(beds > 0) || (bhkType !== null && bhkType < 3 ? u.bedrooms === bhkType : u.bedrooms >= beds)) &&
       (type !== "STUDIO" || (u.bedrooms === 0 && /studio/i.test(u.label))) &&
       (type !== "VILLA" || /villa/i.test(u.label)) &&
       (type !== "PENTHOUSE" || /penthouse/i.test(u.label))
@@ -58,6 +64,8 @@ export function matchesProjectQuery(p: Project, q: ProjectQuery): boolean {
     if (type === "STUDIO" && !p.unitTypes.some(u => u.bedrooms === 0 && /studio/i.test(u.label))) return false;
     if (type === "VILLA" && !p.unitTypes.some(u => /villa/i.test(u.label))) return false;
     if (type === "PENTHOUSE" && !p.unitTypes.some(u => /penthouse/i.test(u.label))) return false;
+    const bhkType = parseBhkType(type);
+    if (bhkType !== null && !p.unitTypes.some(u => (bhkType < 3 ? u.bedrooms === bhkType : u.bedrooms >= bhkType))) return false;
     if (!PLOT_TYPES.has(type) && !HOME_TYPES.has(type)) return false; // offices, commercial: none listed
   }
 
