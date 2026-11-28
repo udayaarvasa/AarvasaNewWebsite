@@ -4,7 +4,7 @@ import { authRateLimited } from "@/lib/rate-limit";
 import { getAuthUser } from "@/lib/auth-context";
 import { prisma } from "@/lib/prisma";
 
-const ANALYTICS_INGEST_LIMIT = { max: 60, windowMs: 60_000 };
+const ANALYTICS_INGEST_LIMIT = { maxTokens: 60, refillRatePerSecond: 1 };
 
 export async function POST(req: Request) {
   if (authRateLimited(req, "analytics-ingest", ANALYTICS_INGEST_LIMIT)) {
