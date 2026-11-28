@@ -150,6 +150,13 @@ model User {
   uploadedMediaAssets MediaAsset[] @relation("MediaAssetUploadedBy")
   reviewedMediaAssets MediaAsset[] @relation("MediaAssetReviewedBy")
 
+  pushDeviceTokens       PushDeviceToken[]
+  notificationPreference NotificationPreference?
+  buyerConversations     ChatConversation[]      @relation("BuyerConversations")
+  developerConversations ChatConversation[]      @relation("DeveloperConversations")
+  chatMessages           ChatMessage[]
+  analyticsEvents        AnalyticsEvent[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -455,4 +462,81 @@ model Payment {
   updatedAt DateTime @updatedAt
 
   @@index([userId, status])
+}
+
+// ─── P0 Durable Push, Chat & Analytics ────────────────────────────────────────
+
+model PushDeviceToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform  String
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model NotificationPreference {
+  userId         String   @id
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enquiries      Boolean  @default(true)
+  chat           Boolean  @default(true)
+  projectUpdates Boolean  @default(true)
+  marketing      Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+}
+
+model ChatConversation {
+  id           String        @id @default(cuid())
+  buyerId      String
+  buyer        User          @relation("BuyerConversations", fields: [buyerId], references: [id], onDelete: Cascade)
+  developerId  String
+  developer    User          @relation("DeveloperConversations", fields: [developerId], references: [id], onDelete: Cascade)
+  propertySlug String?
+  title        String
+  messages     ChatMessage[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([buyerId])
+  @@index([developerId])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  senderRole     String
+  text           String           @db.Text
+  deliveryStatus String           @default("sent")
+  readByIds      String[]
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  name        String
+  project     String?
+  city        String?
+  category    String?
+  bedrooms    Int?
+  surface     String?
+  journey     String?
+  via         String?
+  step        String?
+  count       Int?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessionHash String?
+  createdAt   DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([project, createdAt])
 }

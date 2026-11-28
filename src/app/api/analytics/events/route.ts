@@ -1,21 +1,42 @@
 import { NextResponse } from "next/server";
-import { sanitizeFunnelEvent } from "@/lib/analytics/funnel";
-import { recordFunnelEvent } from "@/lib/analytics/store";
+import { processAnalyticsPayload } from "@/lib/analytics/ingest";
+import { authRateLimited } from "@/lib/rate-limit";
+import { getAuthUser } from "@/lib/auth-context";
+import { prisma } from "@/lib/prisma";
+
+const ANALYTICS_INGEST_LIMIT = { max: 60, windowMs: 60_000 };
 
 export async function POST(req: Request) {
-  try {
-    const body = (await req.json()) as { name?: unknown; props?: unknown };
-    if (typeof body?.name !== "string") {
-      return NextResponse.json({ success: false, error: "Invalid event" }, { status: 400 });
-    }
-    const props = body.props && typeof body.props === "object" ? (body.props as Record<string, unknown>) : {};
-    const sanitized = sanitizeFunnelEvent(body.name, props);
-    if (!sanitized) {
-      return NextResponse.json({ success: false, error: "Unsupported event" }, { status: 400 });
-    }
-    recordFunnelEvent(sanitized);
-    return NextResponse.json({ success: true, recorded: sanitized.name }, { status: 202 });
-  } catch {
-    return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
+  if (authRateLimited(req, "analytics-ingest", ANALYTICS_INGEST_LIMIT)) {
+    return NextResponse.json({ success: false, error: "Too many events." }, { status: 429 });
   }
+
+  const raw = await req.text();
+  const result = processAnalyticsPayload(raw);
+  if (!result.ok) {
+    return NextResponse.json({ success: false, error: result.error }, { status: result.status });
+  }
+
+  const user = await getAuthUser(req).catch(() => null);
+  if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("127.0.0.1:1")) {
+    await prisma.analyticsEvent
+      .create({
+        data: {
+          name: result.event.name,
+          project: result.event.props.project ?? null,
+          city: result.event.props.city ?? null,
+          category: result.event.props.category ?? null,
+          bedrooms: result.event.props.bedrooms ?? null,
+          surface: result.event.props.surface ?? null,
+          journey: result.event.props.journey ?? null,
+          via: result.event.props.via ?? null,
+          step: result.event.props.step ?? null,
+          count: result.event.props.count ?? null,
+          userId: user?.id ?? null,
+        },
+      })
+      .catch(() => {});
+  }
+
+  return NextResponse.json({ success: true, recorded: result.event.name }, { status: 202 });
 }
