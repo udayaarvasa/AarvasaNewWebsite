@@ -36,6 +36,8 @@ export function ImageUploader({ images, onChange, maxFiles = 6 }: ImageUploaderP
         }
         formData.append("files", file)
       }
+      // Every file was refused above and already explained; nothing to send.
+      if (!formData.has("files")) return
 
       const res = await fetch("/api/upload", { method: "POST", body: formData })
       const data = await res.json()
