@@ -260,15 +260,19 @@ model Inquiry {
   name       String
   email      String
   phone      String?
-  message    String   @db.Text
-  propertyId String
-  userId     String?
-  createdAt  DateTime @default(now())
+  message     String   @db.Text
+  /// A database listing, when the enquiry is about one.
+  propertyId  String?
+  /// A catalogue project (src/lib/projects.ts), when the enquiry is about one.
+  projectSlug String?
+  userId      String?
+  createdAt   DateTime @default(now())
 
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([propertyId])
+  @@index([projectSlug])
 }
 
 // ─── Immersive Media ──────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isPubliclyVisible, publicListingWhere } from "@/lib/listing-visibility";
+import { isCatalogueProject } from "@/lib/catalogue-project";
 import { listingEditData, newListingData, ownerTransition, type OwnerListingAction } from "@/lib/listing-moderation";
 import type { ParsedPropertyFilters, CreatePropertyInput, UpdatePropertyInput } from "@/lib/validations/property";
 import {
@@ -303,9 +304,21 @@ export async function getUserFavorites(userId: string) {
 
 /** Returns null when the listing is not publicly visible: no inquiry may be
  *  sent about a hidden, inactive or non-existent listing. */
-export async function createInquiry(data: { name: string; email: string; phone?: string; message: string; propertyId: string; userId?: string }) {
-  const listing = await prisma.property.findUnique({ where: { id: data.propertyId }, select: { id: true, status: true } });
-  if (!listing || !isPubliclyVisible(listing)) return null;
+export async function createInquiry(data: {
+  name: string;
+  email: string;
+  phone?: string;
+  message: string;
+  propertyId?: string;
+  projectSlug?: string;
+  userId?: string;
+}) {
+  if (data.propertyId) {
+    const listing = await prisma.property.findUnique({ where: { id: data.propertyId }, select: { id: true, status: true } });
+    if (!listing || !isPubliclyVisible(listing)) return null;
+  }
+  // Only a real catalogue project may be named; anything else is a 404, like a hidden listing.
+  if (data.projectSlug && !isCatalogueProject(data.projectSlug)) return null;
   return prisma.inquiry.create({ data });
 }
 
