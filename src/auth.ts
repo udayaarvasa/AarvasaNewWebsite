@@ -31,6 +31,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
+    // Show sign-in failures (e.g. a refused Google sign-in) on our own login
+    // page with an explanation, not Auth.js's bare "Access Denied" screen.
+    error: "/login",
   },
   providers: [
     Google({

@@ -12,3 +12,24 @@ export function getAuthRedirect(callbackUrl: string | string[] | undefined): str
   }
   return "/dashboard";
 }
+
+/**
+ * Plain-language text for the `error` code Auth.js appends when it sends a
+ * failed sign-in back to /login. Unknown codes get a generic message; no
+ * caller-supplied text is ever echoed.
+ */
+export function getAuthErrorMessage(error: string | string[] | undefined): string | null {
+  if (typeof error !== "string" || !error) return null;
+  switch (error) {
+    case "AccessDenied":
+      return "Google sign-in was refused for this account. If you created your Aarvasa account with an email and password, sign in with them below. Google sign-in works for Gmail and Google Workspace addresses only.";
+    case "OAuthAccountNotLinked":
+      return "This email is already linked to a different sign-in method. Use the method you signed up with.";
+    case "CredentialsSignin":
+      return "Incorrect email or password.";
+    case "Configuration":
+      return "Sign-in is temporarily unavailable. Please try again in a few minutes.";
+    default:
+      return "Sign-in did not complete. Please try again.";
+  }
+}

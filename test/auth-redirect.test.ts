@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getAuthRedirect } from "../src/lib/auth-redirect.ts";
+import { getAuthRedirect, getAuthErrorMessage } from "../src/lib/auth-redirect.ts";
 
 test("authentication resumes a protected listing destination", () => {
   assert.equal(getAuthRedirect("/properties/create"), "/properties/create");
@@ -20,4 +20,11 @@ test("authentication falls back when a destination is missing, external, or an a
   ]) {
     assert.equal(getAuthRedirect(target), "/dashboard");
   }
+});
+
+test("a refused Google sign-in is explained instead of a bare Access Denied", () => {
+  assert.match(getAuthErrorMessage("AccessDenied") ?? "", /email and password/);
+  assert.equal(getAuthErrorMessage(undefined), null);
+  assert.equal(getAuthErrorMessage(["AccessDenied", "x"]), null);
+  assert.equal(getAuthErrorMessage("<script>"), "Sign-in did not complete. Please try again.");
 });

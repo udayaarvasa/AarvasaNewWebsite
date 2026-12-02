@@ -1,7 +1,7 @@
 import { cookies } from "next/headers"
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const cookieStore = await cookies();
 
   const cookiesToDelete = [
@@ -24,10 +24,11 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 2. Build redirect response pointing to home page
-  const url = new URL(request.url);
-  const baseUrl = `${url.protocol}//${url.host}`;
-  const response = NextResponse.redirect(new URL("/", baseUrl));
+  // 2. Redirect to the home page with a relative Location. Behind CloudFront
+  //    and the load balancer, request.url carries the container's own address
+  //    (http://ip-…ec2.internal:3000), which visitors cannot reach. A relative
+  //    Location keeps the browser on the public domain it came from.
+  const response = new NextResponse(null, { status: 303, headers: { Location: "/" } });
 
   // 3. Force expire the cookies in the response headers to be absolutely sure
   cookiesToDelete.forEach(name => {

@@ -2,7 +2,7 @@ import { LoginForm } from "@/components/auth/login-form"
 import Image from "next/image"
 import { redirect } from "next/navigation"
 import { auth } from "@/auth"
-import { getAuthRedirect } from "@/lib/auth-redirect"
+import { getAuthRedirect, getAuthErrorMessage } from "@/lib/auth-redirect"
 
 export const metadata = {
   title: "Login | Aarvasa",
@@ -13,9 +13,11 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+  searchParams: Promise<{ callbackUrl?: string | string[]; error?: string | string[] }>;
 }) {
-  const redirectTo = getAuthRedirect((await searchParams).callbackUrl)
+  const params = await searchParams
+  const redirectTo = getAuthRedirect(params.callbackUrl)
+  const authError = getAuthErrorMessage(params.error)
   if ((await auth())?.user?.id) redirect(redirectTo)
 
   return (
@@ -29,7 +31,7 @@ export default async function LoginPage({
       {/* Left side - Auth Form */}
       <div className="w-full lg:w-1/2 flex flex-col justify-center items-center p-8 pt-28 z-10 relative">
 
-        <LoginForm redirectTo={redirectTo} />
+        <LoginForm redirectTo={redirectTo} authError={authError} />
       </div>
 
       {/* Right side - Visuals */}

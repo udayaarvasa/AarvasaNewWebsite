@@ -18,7 +18,7 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>
 
-export function LoginForm({ redirectTo }: { redirectTo: string }) {
+export function LoginForm({ redirectTo, authError }: { redirectTo: string; authError?: string | null }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
 
@@ -67,6 +67,12 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
         <h1 className="text-3xl font-serif text-[#F2F1ED] mb-2">Welcome Back</h1>
         <p className="text-[#F2F1ED]/60 text-sm">Sign in to your Aarvasa account</p>
       </div>
+
+      {authError && (
+        <div role="alert" className="mb-6 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+          {authError}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="space-y-1">
