@@ -27,8 +27,11 @@ export function getAuthErrorMessage(error: string | string[] | undefined): strin
       return "This email is already linked to a different sign-in method. Use the method you signed up with.";
     case "CredentialsSignin":
       return "Incorrect email or password.";
+    // Auth.js reports most callback failures as "Configuration" — usually a
+    // Google return page that was reloaded, reached via Back, or raced by a
+    // second sign-in tab. A fresh attempt normally succeeds.
     case "Configuration":
-      return "Sign-in is temporarily unavailable. Please try again in a few minutes.";
+      return "Sign-in didn't complete. Please close any other Aarvasa sign-in tabs and try again.";
     default:
       return "Sign-in did not complete. Please try again.";
   }

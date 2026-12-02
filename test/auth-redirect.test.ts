@@ -27,4 +27,5 @@ test("a refused Google sign-in is explained instead of a bare Access Denied", ()
   assert.equal(getAuthErrorMessage(undefined), null);
   assert.equal(getAuthErrorMessage(["AccessDenied", "x"]), null);
   assert.equal(getAuthErrorMessage("<script>"), "Sign-in did not complete. Please try again.");
+  assert.doesNotMatch(getAuthErrorMessage("Configuration") ?? "", /unavailable/);
 });
