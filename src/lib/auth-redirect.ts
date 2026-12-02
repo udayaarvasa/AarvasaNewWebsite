@@ -22,7 +22,7 @@ export function getAuthErrorMessage(error: string | string[] | undefined): strin
   if (typeof error !== "string" || !error) return null;
   switch (error) {
     case "AccessDenied":
-      return "Google sign-in was refused for this account. If you created your Aarvasa account with an email and password, sign in with them below. Google sign-in works for Gmail and Google Workspace addresses only.";
+      return "Google sign-in was refused for this account. Google sign-in works for verified Gmail and Google Workspace addresses only; for any other address, sign in with your email and password below.";
     case "OAuthAccountNotLinked":
       return "This email is already linked to a different sign-in method. Use the method you signed up with.";
     case "CredentialsSignin":

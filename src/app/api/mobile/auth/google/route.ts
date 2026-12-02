@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { authRateLimited, AUTH_LOGIN_LIMIT } from "@/lib/rate-limit"
 import { issueTokens } from "@/lib/mobile-auth"
 import { verifyGoogleIdToken } from "@/lib/google-token"
+import { claimLegacyPasswordAccount } from "@/lib/claim-legacy-account"
 import { mobileGoogleSchema } from "@/lib/validations/auth"
 
 // POST /api/mobile/auth/google — sign in with a Google ID token
@@ -36,16 +37,12 @@ export async function POST(req: Request) {
       )
     }
 
-    let user = await prisma.user.findUnique({ where: { email: identity.email } })
-
     // A legacy password could have been set by someone who did not own the
-    // address. Keep its credentials and sessions separate from Google sign-in.
-    if (user?.password && !user.emailVerified) {
-      return NextResponse.json(
-        { success: false, error: "This address already uses password sign-in. Use your password or contact support for help." },
-        { status: 409 }
-      )
-    }
+    // address. Google has just proved ownership, so verify the account and
+    // remove that unconfirmed password before signing the owner in.
+    await claimLegacyPasswordAccount(identity.email)
+
+    let user = await prisma.user.findUnique({ where: { email: identity.email } })
 
     if (!user) {
       user = await prisma.user.create({

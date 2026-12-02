@@ -6,6 +6,7 @@ import Google from "next-auth/providers/google"
 import { isCompromisedPassword } from "@/lib/compromised-passwords"
 import bcrypt from "bcryptjs"
 import { googleControlsEmail } from "@/lib/google-email-ownership"
+import { claimLegacyPasswordAccount } from "@/lib/claim-legacy-account"
 import type { UserRole } from "@/types/next-auth"
 import { passwordSignInThrottled } from "@/lib/rate-limit"
 // Removed Prisma type imports for local build compatibility
@@ -173,11 +174,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const email = typeof profile?.email === "string" ? profile.email.toLowerCase() : "";
       if (!email || !googleControlsEmail(email, profile?.email_verified, profile?.hd)) return false;
 
-      const unverifiedPasswordAccount = await prisma.user.findFirst({
-        where: { email: { equals: email, mode: "insensitive" }, password: { not: null }, emailVerified: null },
-        select: { id: true },
-      });
-      return !unverifiedPasswordAccount;
+      // Google has proved who owns this mailbox: an older, never-verified
+      // password account on the address becomes theirs, minus that password.
+      await claimLegacyPasswordAccount(email);
+      return true;
     },
     async jwt({ token, user, trigger, session }) {
       if (user) {

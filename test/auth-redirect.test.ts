@@ -23,7 +23,7 @@ test("authentication falls back when a destination is missing, external, or an a
 });
 
 test("a refused Google sign-in is explained instead of a bare Access Denied", () => {
-  assert.match(getAuthErrorMessage("AccessDenied") ?? "", /email and password/);
+  assert.match(getAuthErrorMessage("AccessDenied") ?? "", /Gmail and Google Workspace/);
   assert.equal(getAuthErrorMessage(undefined), null);
   assert.equal(getAuthErrorMessage(["AccessDenied", "x"]), null);
   assert.equal(getAuthErrorMessage("<script>"), "Sign-in did not complete. Please try again.");
