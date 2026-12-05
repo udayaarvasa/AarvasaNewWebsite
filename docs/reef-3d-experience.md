@@ -136,9 +136,30 @@ enablement, licensed/verified developer floor plans and furniture assets,
 production residence hosting, and measured physical-device FPS results. No
 production upload, AWS provisioning, PR, merge, or flag enablement was done.
 
-Local QA on 5 December 2026 verified the desktop browser journey through the
-exterior flyover, roofless dollhouse, selected-room entry and return to the
-dollhouse. The iPhone 15 Plus simulator is available for a native build check;
-no Android emulator or physical device was connected. Mobile tests ran with
-four PostgreSQL-backed cases skipped because no isolated QA PostgreSQL service
-was configured; SQLite and website suites passed.
+## Engineering closure baseline (6 December 2026)
+
+Website closure baseline: `75a70e8e5507018f11e4b6c736068000989e8123` plus the
+owner-preview/release-package closure commit recorded after this note. Mobile
+closure commit: `575b7e7f60bf297b0456c6da57a177c71ef66088`.
+The mobile
+stager now requires the `enhanced` profile by default, verifies all SHA-256
+values, and supports an explicit destination path.
+
+The owner-preview entry is available from `/reef` and REEF project pages when
+the experience flag is enabled. The mobile property page exposes the same
+entry outside the optional building-model block, so the route is reachable even
+when a project has no separate model record.
+
+An isolated PostgreSQL 16 QA instance was recreated on `127.0.0.1:55432`
+inside the mobile worktree staging directory. The four previously skipped
+PostgreSQL-backed tests passed with `TEST_PG_URL`; no production database was
+used. The full/lite asset measurements and the exact CDN release/rollback
+package are in `docs/reef-enhanced-v2-release-package.md`.
+
+Local QA on 6 December 2026 verified the live desktop browser route through
+the exterior-tour and dollhouse controls, and the iPhone 15 Plus simulator
+opened the native REEF route with all five towers visible. The iOS Debug
+simulator build installed successfully. The full mobile suite is 36 passed and
+4 skipped when `TEST_PG_URL` is absent; the isolated QA PostgreSQL run passed
+5/5 database-backed tests with 0 skipped. No Android emulator or physical
+device was connected.

@@ -8,6 +8,7 @@ import { RevealGroup, RevealItem, Reveal } from "@/components/av/motion";
 import { projectImageSrc } from "@/lib/project-types";
 import { reefCollection } from "@/lib/reef-collection";
 import { formatCurrency, inrEstimate } from "@/lib/currency";
+import { reefExperienceEnabled } from "@/lib/experience/flag";
 
 /**
  * THE REEF COLLECTION.
@@ -87,6 +88,19 @@ export default function ReefCollectionPage() {
               </li>
             ))}
           </ol>
+          {reefExperienceEnabled() && (
+            <div className="mt-[var(--s-6)]">
+              <Link
+                href="/experience/reef"
+                className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-[rgba(80,8,14,0.55)] px-5 py-3 text-sm text-stage-ink transition-colors hover:bg-[rgba(80,8,14,0.8)]"
+              >
+                Open the REEF 3D collection <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <p className="mt-2 max-w-[52ch] text-xs text-stage-muted">
+                Owner preview: staged towers, approximate reconstructions and an illustrative show residence.
+              </p>
+            </div>
+          )}
       </PageHero>
 
       {/* ── Paper: the listed projects, read as data ───────────────────── */}
