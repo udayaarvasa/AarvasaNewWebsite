@@ -133,6 +133,19 @@
 .rx-ghost { padding: 12px 18px; border-radius: 999px; border: 1px solid var(--rx-line) !important; color: var(--rx-muted); }
 .rx-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .rx-row .rx-go { width: auto; margin-top: 0; }
+.rx-controls { right: 32px; bottom: 76px; width: min(250px, calc(100vw - 64px)); padding: 18px 20px; }
+.rx-control-label { display: grid; gap: 6px; margin: 10px 0; color: rgba(255,255,255,.78); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.rx-control-label select { border: 1px solid rgba(255,255,255,.22); border-radius: 5px; padding: 9px 10px; color: #fff; background: rgba(9,12,20,.84); font: inherit; letter-spacing: 0; text-transform: none; }
+.rx-tour-start { width: 100%; margin-top: 8px; }
+.rx-tour-hud { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); display: grid; gap: 7px; min-width: 260px; padding: 14px 16px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(7,9,15,.72); backdrop-filter: blur(12px); color: #fff; text-align: center; z-index: 4; }
+.rx-tour-hud strong { font-family: var(--rx-serif); font-size: 25px; font-weight: 400; }
+.rx-exterior-tour { position: absolute; z-index: 5; right: 32px; bottom: 140px; padding: 12px 18px; border: 1px solid rgba(255,255,255,.22) !important; border-radius: 999px; background: rgba(8,10,18,.62) !important; color: #fff; backdrop-filter: blur(10px); }
+.rx-exterior-tour:hover { border-color: var(--rx-gold) !important; }
+.rx-back-secondary { left: 20px; top: calc(62px + var(--rx-safe-top)); right: auto; }
+.rx-dollhouse-panel { left: 32px; top: 50%; translate: 0 -50%; width: 300px; padding: 24px; }
+.rx-dollhouse-rooms { display: grid; gap: 7px; margin-top: 14px; }
+.rx-dollhouse-rooms button { padding: 10px 12px; border: 1px solid var(--rx-line); border-radius: 8px; text-align: left; color: var(--rx-muted); }
+.rx-dollhouse-rooms button:hover, .rx-dollhouse-rooms button.is-active { border-color: rgba(220,188,130,.75); background: rgba(220,188,130,.1); color: #fff; }
 .rx-link { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--rx-gold); text-decoration: none; }
 .rx-info { max-height: calc(100vh - 220px); overflow: auto; }
 .rx-close { position: absolute; right: 14px; top: 12px; color: var(--rx-muted); }
@@ -228,6 +241,11 @@
   .rx-back { top: calc(12px + var(--rx-safe-top)); left: 12px; }
   .rx-room { top: 26%; }
   .rx-room-name { font-size: 30px; }
+  .rx-controls { right: 12px; bottom: 62px; width: min(220px, calc(100vw - 24px)); }
+  .rx-tour-hud { top: 23%; min-width: 220px; }
+  .rx-exterior-tour { right: 12px; bottom: 76px; font-size: 11px; }
+  .rx-dollhouse-panel { left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--rx-safe-bottom)); translate: none; width: auto; padding: 18px; max-height: 58vh; overflow: auto; }
+  .rx-back-secondary { top: calc(58px + var(--rx-safe-top)); left: 12px; }
   .rx-corner { left: 16px; bottom: calc(64px + var(--rx-safe-bottom)); max-width: 56vw; }
   .rx-corner-title { font-size: 22px; }
   .rx-corner-note { display: none; }

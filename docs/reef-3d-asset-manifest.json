@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "feat/reef-3d-experience-2026-12-05",
+  "generatedAt": "2026-12-05",
+  "build": {
+    "stage": "node --experimental-strip-types tools/experience/stage-assets.mts <residence-build-dir>",
+    "website": "AARVASA_REEF_EXPERIENCE=1 npm run dev",
+    "mobile": "VITE_REEF_EXPERIENCE=1 npx vite build && npx cap copy ios"
+  },
+  "hosting": {
+    "preferred": "existing Aarvasa model/media CDN",
+    "residenceOriginEnv": "AARVASA_REEF_RESIDENCE_ORIGIN",
+    "productionUpload": "blocked pending owner-approved origin and release authorization",
+    "versionedPathTemplate": "/experience/residence/v1/{asset}",
+    "contentTypes": {
+      "json": "application/json; charset=utf-8",
+      "glb": "model/gltf-binary"
+    },
+    "cacheControl": {
+      "versionedAssets": "public, max-age=31536000, immutable",
+      "manifest": "public, max-age=300"
+    },
+    "cors": {
+      "methods": ["GET", "HEAD"],
+      "origins": "approved Aarvasa website and Capacitor app origins only",
+      "credentials": false
+    },
+    "rollback": "Keep the prior versioned directory. Repoint AARVASA_REEF_RESIDENCE_ORIGIN or the manifest to the previous version and purge only the short-lived manifest cache.",
+    "costEstimate": "Not priced without approved CDN storage, egress rates and monthly residence-download volume. Storage is 11,199,509 bytes (10.68 MiB); monthly delivery = downloads × selected variant bytes × CDN egress rate."
+  },
+  "assets": [
+    { "id": "illustrative-residence-meta", "path": "public/media/experience/residence/residence.json", "bytes": 13813, "sha256": "31afcf565f8ea80e1c76d2ff93a31bef50d1db866049e853d4d20ed3a777ce39", "provenance": "generated sample-flat export", "license": "Aarvasa-generated; gated preview only" },
+    { "id": "illustrative-residence-lite", "path": "public/media/experience/residence/residence-lite.glb", "bytes": 3762264, "sha256": "93fa6d2cf000ed02b471bf88512b25e4115f5941dd25e065c9333a2e5b938b32", "provenance": "generated sample-flat export, lite mobile variant", "license": "Aarvasa-generated; gated preview only" },
+    { "id": "illustrative-residence-full", "path": "public/media/experience/residence/residence-full.glb", "bytes": 7423432, "sha256": "6f6e18a9966b259513b00b0fb0dc7a22554f989bab770189402c357260fab832", "provenance": "generated sample-flat export, full lightmap variant", "license": "Aarvasa-generated; gated preview only" }
+  ],
+  "notes": [
+    "Tower GLBs remain the approved REEF_RELEASE_MODELS entries fetched through the existing production model CDN.",
+    "The residence is synthetic and must remain labelled as illustrative; no physical AR scale claim is enabled.",
+    "Do not upload, provision CDN resources, or enable production flags from this manifest without owner approval."
+  ]
+}

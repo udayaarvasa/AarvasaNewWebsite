@@ -538,7 +538,10 @@ meta.update({
     "spawn": spawn,
     "rooms": [{"id": r["id"], "name": ROOM_NAMES.get(r["id"], r["id"]), "polygon": r["polygonM"]} for r in rooms],
     # Sub-zone by the front door, drawn on top of the living room for the room captions.
-    "zones": [{"id": "entrance", "name": "Entrance", "polygon": [[-4.6, -2.7], [-2.5, -2.7], [-2.5, -1.4], [-4.6, -1.4]]}],
+    "zones": [
+        {"id": "entrance", "name": "Entrance", "polygon": [[-4.6, -2.7], [-2.5, -2.7], [-2.5, -1.4], [-4.6, -1.4]]},
+        {"id": "hallway", "name": "Hallway", "polygon": [[-8.0, -4.0], [-4.6, -4.0], [-4.6, -2.7], [-8.0, -2.7]]},
+    ],
     "lights": lights,
     "walkmap": walkmap,
 })

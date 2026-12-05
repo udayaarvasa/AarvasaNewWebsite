@@ -64,7 +64,10 @@ export type ResidenceMeta = {
 
 export type ExperienceQuality = "full" | "lite";
 
-export type ExperiencePhase = "loading" | "hero" | "flying" | "interior" | "error";
+export type ExperienceStyle = "modern" | "scandinavian" | "warm-luxury";
+export type ExperienceTime = "morning" | "day" | "golden-hour" | "night";
+
+export type ExperiencePhase = "loading" | "hero" | "flying" | "dollhouse" | "interior" | "error";
 
 export type PickedLevel = {
   towerId: string;
@@ -86,6 +89,9 @@ export type ExperienceCallbacks = {
   onInteriorProgress?(fraction: number): void;
   /** Interior: pointer lock gained or lost (desktop). */
   onPointerLock?(locked: boolean): void;
+  onTourRoom?(room: { id: string; name: string; index: number; total: number } | null): void;
+  onDollhouseRoom?(room: { id: string; name: string } | null): void;
+  onExteriorTour?(state: { active: boolean; paused: boolean; step: number; total: number } | null): void;
 };
 
 export type ExperienceOptions = {
@@ -110,6 +116,22 @@ export type ExperienceHandle = {
   exitInterior(): void;
   /** Virtual joystick, each axis −1…1 (x right, y forward). */
   setMoveInput(x: number, y: number): void;
+  setLighting(time: ExperienceTime): void;
+  setStyle(style: ExperienceStyle): void;
+  startTour(): void;
+  pauseTour(): void;
+  resumeTour(): void;
+  nextTourRoom(): void;
+  previousTourRoom(): void;
+  exitTour(): void;
+  enterDollhouse(): Promise<void>;
+  exitDollhouse(): void;
+  selectDollhouseRoom(roomId: string): void;
+  startExteriorTour(): void;
+  pauseExteriorTour(): void;
+  resumeExteriorTour(): void;
+  replayExteriorTour(): void;
+  exitExteriorTour(): void;
   /** Screen-space anchors: the engine positions these elements every frame. */
   bindTowerLabel(id: string, element: HTMLElement | null): void;
   bindCallout(element: HTMLElement | null): void;

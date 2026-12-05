@@ -6,7 +6,7 @@
  * each passes its own data and exit handler. Styles: reef-experience.css (rx-*).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { ExperienceHandle, ExperiencePhase, ExperienceQuality, PickedLevel, TowerSpec } from "./types.ts";
+import type { ExperienceHandle, ExperiencePhase, ExperienceQuality, ExperienceStyle, ExperienceTime, PickedLevel, TowerSpec } from "./types.ts";
 
 export type ReefExperienceCopy = {
   collectionNotice: string;
@@ -80,6 +80,12 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
   const [mobileSheet, setMobileSheet] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [enteredLevel, setEnteredLevel] = useState<PickedLevel | null>(null);
+  const [style, setStyle] = useState<ExperienceStyle>("modern");
+  const [time, setTime] = useState<ExperienceTime>("night");
+  const [tourRoom, setTourRoom] = useState<{ name: string; index: number; total: number } | null>(null);
+  const [tourPaused, setTourPaused] = useState(false);
+  const [dollhouseRoom, setDollhouseRoom] = useState<{ id: string; name: string } | null>(null);
+  const [exteriorTour, setExteriorTour] = useState<{ active: boolean; paused: boolean; step: number; total: number } | null>(null);
 
   useEffect(() => {
     setTouch(detectTouch());
@@ -140,6 +146,9 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
             onRoom: (r) => setRoom((prev) => ({ name: r.name, key: (prev?.key ?? 0) + 1 })),
             onInteriorProgress: setInteriorProgress,
             onPointerLock: setLocked,
+            onTourRoom: (r) => setTourRoom(r ? { name: r.name, index: r.index, total: r.total } : null),
+            onDollhouseRoom: setDollhouseRoom,
+            onExteriorTour: setExteriorTour,
           },
         });
         engineRef.current = handle;
@@ -189,8 +198,41 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
   }, [pick]);
 
   const exitInterior = useCallback(() => {
+    engineRef.current?.exitTour();
     engineRef.current?.exitInterior();
     setRoom(null);
+    setTourRoom(null);
+    setTourPaused(false);
+  }, []);
+
+  const openDollhouse = useCallback(() => {
+    setPanel(null);
+    void engineRef.current?.enterDollhouse();
+  }, []);
+  const leaveDollhouse = useCallback(() => {
+    engineRef.current?.exitDollhouse();
+    setDollhouseRoom(null);
+  }, []);
+
+  const beginTour = useCallback(() => {
+    if (phase === "interior") {
+      engineRef.current?.startTour();
+      setTourPaused(false);
+      return;
+    }
+    if (!pick) return;
+    setEnteredLevel(pick);
+    setPanel(null);
+    void engineRef.current?.stepInside().then(() => engineRef.current?.startTour());
+  }, [phase, pick]);
+
+  const changeStyle = useCallback((next: ExperienceStyle) => {
+    setStyle(next);
+    engineRef.current?.setStyle(next);
+  }, []);
+  const changeTime = useCallback((next: ExperienceTime) => {
+    setTime(next);
+    engineRef.current?.setLighting(next);
   }, []);
 
   // Esc in the residence: first frees the mouse (the browser does that), a second Esc leaves.
@@ -204,8 +246,10 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
   }, [phase, locked, exitInterior]);
 
   const inside = phase === "interior";
+  const dollhouse = phase === "dollhouse";
   const flying = phase === "flying";
-  const hero = !inside && !flying;
+  const hero = !inside && !dollhouse && !flying;
+  const dollhouseRooms = dollhouse ? engineRef.current?.residenceMeta()?.rooms ?? [] : [];
   const hint = touch ? "Drag to look around · Pinch to move closer · Tap any floor" : "Drag to look around · Scroll to move closer · Click any floor";
   const walkHint = touch
     ? "Drag to look · Use the stick to walk · Tap the floor to go there"
@@ -272,6 +316,7 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
             <button type="button" className={panel === "residences" ? "is-on" : ""} onClick={() => setPanel(panel === "residences" ? null : "residences")}>Residences</button>
             <button type="button" className={panel === "amenities" ? "is-on" : ""} onClick={() => setPanel(panel === "amenities" ? null : "amenities")}>Amenities</button>
             <button type="button" className={panel === "location" ? "is-on" : ""} onClick={() => setPanel(panel === "location" ? null : "location")}>Location</button>
+            <button type="button" className={dollhouse ? "is-on" : ""} onClick={openDollhouse}>Dollhouse</button>
           </nav>
           <button type="button" className="rx-exit" onClick={props.onExit}>{props.exitLabel ?? "Exit"} ✕</button>
         </header>
@@ -322,10 +367,15 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
               <p className="rx-res-title">Illustrative two-bedroom show residence</p>
               <p className="rx-res-note">{copy.residenceLabel}. Not a REEF floor plan.</p>
               <button type="button" className="rx-go" onClick={stepInside}>Step inside <span aria-hidden>→</span></button>
+              <button type="button" className="rx-ghost rx-tour-start" onClick={beginTour}>Start interior tour</button>
+              <button type="button" className="rx-ghost rx-tour-start" onClick={openDollhouse}>Open dollhouse</button>
               <p className="rx-fine">Furnished sample · walk through every room</p>
             </>
           ) : (
-            <p className="rx-res-note">{touch ? "Tap" : "Click"} a floor on the tower, or use − / + to pick a level.</p>
+            <>
+              <p className="rx-res-note">{touch ? "Tap" : "Click"} a floor on the tower, or use − / + to pick a level.</p>
+              <button type="button" className="rx-ghost rx-tour-start" onClick={openDollhouse}>Open dollhouse</button>
+            </>
           )}
           {props.projectHref?.(tower.id) && (
             <a className="rx-link" {...linkProps(props.projectHref(tower.id))}>{tower.label} project details ↗</a>
@@ -377,8 +427,47 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
         </aside>
       )}
 
+      {hero && (
+        <aside className="rx-panel rx-controls" aria-label="Experience controls">
+          <p className="rx-eyebrow">View controls</p>
+          <label className="rx-control-label">Interior style
+            <select value={style} onChange={(e) => changeStyle(e.target.value as ExperienceStyle)}>
+              <option value="modern">Modern contemporary</option>
+              <option value="scandinavian">Scandinavian</option>
+              <option value="warm-luxury">Warm luxury</option>
+            </select>
+          </label>
+          <label className="rx-control-label">Illustrative lighting
+            <select value={time} onChange={(e) => changeTime(e.target.value as ExperienceTime)}>
+              <option value="morning">Morning</option>
+              <option value="day">Daytime</option>
+              <option value="golden-hour">Golden-hour sunset</option>
+              <option value="night">Night</option>
+            </select>
+          </label>
+          <p className="rx-fine">Lighting is illustrative and not a verified solar-exposure study. Material changes preserve the structural geometry and collision map.</p>
+        </aside>
+      )}
+
+      {hero && !exteriorTour && (
+        <button type="button" className="rx-exterior-tour" onClick={() => engineRef.current?.startExteriorTour()}>Start exterior tour</button>
+      )}
+      {hero && exteriorTour && (
+        <div className="rx-tour-hud rx-exterior-tour-hud" role="status">
+          <span className="rx-eyebrow">Exterior collection flyover · {exteriorTour.step + 1}/{exteriorTour.total}</span>
+          <strong>{exteriorTour.active ? "REEF collection view" : "Overview ready"}</strong>
+          <div className="rx-row">
+            {exteriorTour.active ? (
+              <button type="button" className="rx-ghost" onClick={() => { if (exteriorTour.paused) { engineRef.current?.resumeExteriorTour(); } else { engineRef.current?.pauseExteriorTour(); } }}>{exteriorTour.paused ? "Resume" : "Pause"}</button>
+            ) : <button type="button" className="rx-ghost" onClick={() => engineRef.current?.replayExteriorTour()}>Replay</button>}
+            <button type="button" className="rx-ghost" onClick={() => { engineRef.current?.exitExteriorTour(); setExteriorTour(null); }}>Exit</button>
+            <button type="button" className="rx-ghost" onClick={() => { engineRef.current?.exitExteriorTour(); selectTower(towers[2]?.id ?? null); }}>Explore tower</button>
+          </div>
+        </div>
+      )}
+
       {/* ── Hints and notices ────────────────────────────────────────── */}
-      {hero && phase === "hero" && (
+      {hero && phase === "hero" && !pick && (
         <p className="rx-hint">{hover ? `${hover.towerLabel} · Level ${hover.level}` : hint}</p>
       )}
       {!inside && (
@@ -421,7 +510,8 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
       {inside && (
         <>
           <div className="rx-banner" role="note">{copy.residenceLabel}</div>
-          <button type="button" className="rx-back" onClick={exitInterior}>← Back to the towers</button>
+          <button type="button" className="rx-back" onClick={openDollhouse}>← Back to dollhouse</button>
+          <button type="button" className="rx-back rx-back-secondary" onClick={exitInterior}>Towers</button>
           {room && (
             <div key={room.key} className="rx-room" aria-live="polite">
               <span className="rx-room-eyebrow">Show residence · illustrative</span>
@@ -436,7 +526,35 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
             <span className="rx-corner-note">Generated sample interior · not a REEF unit or floor plan · the view outside is generated</span>
           </div>
           <p className="rx-hint rx-hint-walk">{walkHint}</p>
+          {tourRoom && (
+            <div className="rx-tour-hud" role="status">
+              <span className="rx-eyebrow">Guided interior tour · {tourRoom.index + 1}/{tourRoom.total}</span>
+              <strong>{tourRoom.name}</strong>
+              <div className="rx-row">
+                <button type="button" className="rx-ghost" onClick={() => { engineRef.current?.previousTourRoom(); setTourPaused(false); }}>Previous</button>
+                <button type="button" className="rx-ghost" onClick={() => { if (tourPaused) { engineRef.current?.resumeTour(); setTourPaused(false); } else { engineRef.current?.pauseTour(); setTourPaused(true); } }}>{tourPaused ? "Resume" : "Pause"}</button>
+                <button type="button" className="rx-ghost" onClick={() => { engineRef.current?.nextTourRoom(); setTourPaused(false); }}>Next</button>
+                <button type="button" className="rx-ghost" onClick={() => { engineRef.current?.exitTour(); setTourRoom(null); setTourPaused(false); }}>Exit tour</button>
+              </div>
+            </div>
+          )}
           {touch && <Joystick onMove={(x, y) => engineRef.current?.setMoveInput(x, y)} />}
+        </>
+      )}
+      {dollhouse && (
+        <>
+          <div className="rx-banner rx-dollhouse-banner" role="note">Illustrative residence dollhouse · roofless view</div>
+          <button type="button" className="rx-back" onClick={leaveDollhouse}>← Back to the towers</button>
+          <aside className="rx-panel rx-dollhouse-panel" aria-label="Dollhouse rooms">
+            <p className="rx-eyebrow">Show residence · dollhouse</p>
+            <h2 className="rx-level">Choose a room</h2>
+            <p className="rx-body">Orbit, rotate or zoom the roofless residence. Tap a room to enter it.</p>
+            <div className="rx-dollhouse-rooms">
+              {dollhouseRooms.map((r) => <button key={r.id} type="button" className={dollhouseRoom?.id === r.id ? "is-active" : ""} onClick={() => engineRef.current?.selectDollhouseRoom(r.id)}>{r.name}</button>)}
+            </div>
+            <p className="rx-fine">The structural shell and collision map are unchanged. This is an illustrative sample residence.</p>
+          </aside>
+          <p className="rx-hint rx-dollhouse-hint">Drag to orbit · Scroll or pinch to zoom · Tap a room to enter</p>
         </>
       )}
     </div>

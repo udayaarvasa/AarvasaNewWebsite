@@ -38,6 +38,8 @@ import {
   MODEL_SCALE,
   type ExperienceHandle,
   type ExperienceOptions,
+  type ExperienceStyle,
+  type ExperienceTime,
   type PickedLevel,
   type ResidenceMeta,
   type TowerSpec,
@@ -220,6 +222,32 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   warmFill.setEulerAngles(-12, -20, 0);
   exterior.addChild(warmFill);
 
+  const lightingPresets: Record<ExperienceTime, { ambient: Color; moon: number; fill: number; sky: Color; tone: number; baked: number; interior: number }> = {
+    morning: { ambient: new Color(0.28, 0.31, 0.38), moon: 0.2, fill: 0.7, sky: new Color(0.32, 0.42, 0.58), tone: TONEMAP_ACES, baked: 0.82, interior: 0.42 },
+    day: { ambient: new Color(0.48, 0.52, 0.58), moon: 0.05, fill: 1.0, sky: new Color(0.52, 0.68, 0.88), tone: TONEMAP_ACES, baked: 0.68, interior: 0.28 },
+    "golden-hour": { ambient: new Color(0.28, 0.20, 0.16), moon: 0.08, fill: 1.15, sky: new Color(0.62, 0.34, 0.18), tone: TONEMAP_ACES, baked: 0.78, interior: 0.62 },
+    night: { ambient: new Color(0.07, 0.08, 0.13), moon: 0.55, fill: 0.28, sky: NIGHT.horizon.clone(), tone: TONEMAP_ACES, baked: 1, interior: 0.9 },
+  };
+  let lightingTime: ExperienceTime = "night";
+  const setLighting = (time: ExperienceTime) => {
+    lightingTime = time;
+    const p = lightingPresets[time];
+    scene.ambientLight = p.ambient;
+    if (moon.light) moon.light.intensity = p.moon;
+    if (warmFill.light) warmFill.light.intensity = p.fill;
+    cam.clearColor = p.sky;
+    setToneMapping(p.tone);
+    for (const light of interiorLights) if (light.light) light.light.intensity = p.interior;
+    if (interiorRoot) {
+      for (const { material } of materialsOf(interiorRoot)) {
+        if (material.name.toLowerCase().includes("baked")) {
+          material.emissiveIntensity = p.baked;
+          material.update();
+        }
+      }
+    }
+  };
+
   const band = createLevelBand(app);
   band.material.emissiveIntensity = 0.7;
   band.material.update();
@@ -309,6 +337,52 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   let interiorRoot: Entity | null = null;
   let interiorLoading: Promise<void> | null = null;
   const interiorLights: Entity[] = [];
+  const dollhouseParts: { component: RenderComponent; enabled: boolean }[] = [];
+  let roomHighlight: Entity | null = null;
+  let dollhouseRoomId: string | null = null;
+  let dollhouseMode = false;
+
+  const setRoofless = (roofless: boolean) => {
+    for (const part of dollhouseParts) part.component.enabled = roofless ? false : part.enabled;
+  };
+
+  const highlightRoom = (roomId: string | null) => {
+    dollhouseRoomId = roomId;
+    if (!roomHighlight || !roomId) {
+      if (roomHighlight) roomHighlight.enabled = false;
+      cb.onDollhouseRoom?.(null);
+      return;
+    }
+    const room = rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    const xs = room.polygon.map((p) => p[0]);
+    const zs = room.polygon.map((p) => p[1]);
+    roomHighlight.setLocalPosition(
+      (Math.min(...xs) + Math.max(...xs)) / 2,
+      0.035,
+      (Math.min(...zs) + Math.max(...zs)) / 2,
+    );
+    roomHighlight.setLocalScale(Math.max(...xs) - Math.min(...xs), 0.05, Math.max(...zs) - Math.min(...zs));
+    roomHighlight.enabled = true;
+    cb.onDollhouseRoom?.({ id: room.id, name: room.name });
+  };
+  let residenceStyle: ExperienceStyle = "modern";
+  const applyResidenceStyle = (style: ExperienceStyle) => {
+    residenceStyle = style;
+    const palettes: Record<ExperienceStyle, { wood: Color; fabric: Color; metal: Color; wall: Color; rug: Color; art: Color }> = {
+      modern: { wood: new Color(0.28, 0.18, 0.12), fabric: new Color(0.42, 0.43, 0.44), metal: new Color(0.32, 0.34, 0.36), wall: new Color(0.78, 0.76, 0.71), rug: new Color(0.22, 0.24, 0.27), art: new Color(0.45, 0.2, 0.12) },
+      scandinavian: { wood: new Color(0.62, 0.46, 0.29), fabric: new Color(0.62, 0.64, 0.62), metal: new Color(0.55, 0.56, 0.53), wall: new Color(0.9, 0.88, 0.82), rug: new Color(0.72, 0.68, 0.58), art: new Color(0.18, 0.38, 0.42) },
+      "warm-luxury": { wood: new Color(0.20, 0.09, 0.045), fabric: new Color(0.52, 0.28, 0.18), metal: new Color(0.45, 0.23, 0.08), wall: new Color(0.62, 0.47, 0.34), rug: new Color(0.28, 0.12, 0.08), art: new Color(0.72, 0.42, 0.12) },
+    };
+    const p = palettes[style];
+    if (!interiorRoot) return;
+    for (const { material } of materialsOf(interiorRoot)) {
+      const n = material.name.toLowerCase();
+      if (n.includes("baked")) continue;
+      material.diffuse = n.includes("wood") || n.includes("walnut") || n.includes("oak") ? p.wood : n.includes("rug") ? p.rug : n.includes("art") ? p.art : n.includes("fabric") || n.includes("curtain") ? p.fabric : n.includes("metal") || n.includes("bronze") ? p.metal : n.includes("wall") || n.includes("paint") ? p.wall : material.diffuse;
+      material.update();
+    }
+  };
 
   const metaReady = fetch(options.residence.metaUrl, { credentials: "same-origin", signal: ac.signal })
     .then((r) => {
@@ -355,6 +429,11 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
           material.update();
         }
       }
+      for (const component of model.findComponents("render") as RenderComponent[]) {
+        const owner = (component as RenderComponent & { entity?: Entity }).entity;
+        const name = `${owner?.name ?? ""} ${component.meshInstances.map((mi) => mi.material?.name ?? "").join(" ")}`.toLowerCase();
+        if (name.includes("ceiling") || name.includes("roof")) dollhouseParts.push({ component, enabled: component.enabled });
+      }
       // A closed front door: the generated flat has an opening to nowhere there.
       const door = new Entity("front-door");
       door.addComponent("render", { type: "box", castShadows: false });
@@ -384,6 +463,20 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
       root.enabled = false;
       app.root.addChild(root);
       interiorRoot = root;
+      roomHighlight = new Entity("dollhouse-room-highlight");
+      roomHighlight.addComponent("render", { type: "box", castShadows: false, receiveShadows: false });
+      const highlightMaterial = new StandardMaterial();
+      highlightMaterial.diffuse = new Color(0.45, 0.3, 0.1);
+      highlightMaterial.emissive = new Color(0.95, 0.6, 0.16);
+      highlightMaterial.emissiveIntensity = 0.7;
+      highlightMaterial.opacity = 0.35;
+      highlightMaterial.blendType = 2;
+      highlightMaterial.update();
+      (roomHighlight.render as RenderComponent).meshInstances[0].material = highlightMaterial;
+      roomHighlight.enabled = false;
+      root.addChild(roomHighlight);
+      applyResidenceStyle(residenceStyle);
+      setLighting(lightingTime);
     })();
     interiorLoading.catch(() => {
       interiorLoading = null;
@@ -402,6 +495,23 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   const orbit = {
     yaw: DEFAULT_GOAL.yaw, pitch: DEFAULT_GOAL.pitch, dist: DEFAULT_GOAL.dist, target: DEFAULT_GOAL.target.clone(),
     goal: { yaw: DEFAULT_GOAL.yaw, pitch: DEFAULT_GOAL.pitch, dist: DEFAULT_GOAL.dist, target: DEFAULT_GOAL.target.clone() },
+  };
+  const dollhouseOrbit = { yaw: 32, pitch: 46, dist: 25, target: INTERIOR_ORIGIN.clone(), goal: { yaw: 32, pitch: 46, dist: 25, target: INTERIOR_ORIGIN.clone() } };
+  const applyDollhouseOrbit = (dt: number) => {
+    const rate = 5;
+    dollhouseOrbit.yaw = damp(dollhouseOrbit.yaw, dollhouseOrbit.goal.yaw, rate, dt);
+    dollhouseOrbit.pitch = damp(dollhouseOrbit.pitch, dollhouseOrbit.goal.pitch, rate, dt);
+    dollhouseOrbit.dist = damp(dollhouseOrbit.dist, dollhouseOrbit.goal.dist, rate, dt);
+    dollhouseOrbit.target.x = damp(dollhouseOrbit.target.x, dollhouseOrbit.goal.target.x, rate, dt);
+    dollhouseOrbit.target.y = damp(dollhouseOrbit.target.y, dollhouseOrbit.goal.target.y, rate, dt);
+    dollhouseOrbit.target.z = damp(dollhouseOrbit.target.z, dollhouseOrbit.goal.target.z, rate, dt);
+    const cp = Math.cos(dollhouseOrbit.pitch * DEG);
+    camera.setPosition(
+      dollhouseOrbit.target.x + Math.sin(dollhouseOrbit.yaw * DEG) * cp * dollhouseOrbit.dist,
+      dollhouseOrbit.target.y + Math.sin(dollhouseOrbit.pitch * DEG) * dollhouseOrbit.dist,
+      dollhouseOrbit.target.z + Math.cos(dollhouseOrbit.yaw * DEG) * cp * dollhouseOrbit.dist,
+    );
+    camera.lookAt(dollhouseOrbit.target);
   };
   let idle = 0;
   const applyOrbit = (dt: number) => {
@@ -466,11 +576,68 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     }
     return best;
   };
+  const dollhouseRoomAt = (sx: number, sy: number): string | null => {
+    if (phase !== "dollhouse") return null;
+    cam.screenToWorld(sx, sy, cam.nearClip, rayFrom);
+    cam.screenToWorld(sx, sy, cam.farClip, rayTo);
+    const d = rayTo.clone().sub(rayFrom).normalize();
+    if (Math.abs(d.y) < 0.001) return null;
+    const k = (INTERIOR_ORIGIN.y - rayFrom.y) / d.y;
+    if (k < 0) return null;
+    const x = rayFrom.x + d.x * k - INTERIOR_ORIGIN.x;
+    const z = rayFrom.z + d.z * k - INTERIOR_ORIGIN.z;
+    return areaAt(x, z, rooms, zones)?.id ?? null;
+  };
 
   let hover: Hit | null = null;
   let pinned: Hit | null = null;
   let callout: HTMLElement | null = null;
   let selectedTower: string | null = null;
+  const exteriorTour = { active: false, paused: false, step: 0, elapsed: 0 };
+  const exteriorTourStops = [
+    { yaw: 0, pitch: 24, dist: 900, target: new Vec3(0, 68, 210), duration: 2.8 },
+    { yaw: -18, pitch: 13, dist: 560, target: new Vec3(0, 54, 180), duration: 3.2 },
+    { yaw: 6, pitch: 9, dist: 300, target: new Vec3(-80, 48, 60), duration: 3.0 },
+    { yaw: 26, pitch: 10, dist: 190, target: new Vec3(0, 66, -45), duration: 3.0 },
+  ];
+  const notifyExteriorTour = () => cb.onExteriorTour?.({ active: exteriorTour.active, paused: exteriorTour.paused, step: exteriorTour.step, total: exteriorTourStops.length });
+  const setExteriorTourStep = (step: number) => {
+    exteriorTour.step = clamp(step, 0, exteriorTourStops.length - 1);
+    exteriorTour.elapsed = 0;
+    const stop = exteriorTourStops[exteriorTour.step];
+    orbit.goal.yaw = stop.yaw;
+    orbit.goal.pitch = stop.pitch;
+    orbit.goal.dist = stop.dist;
+    orbit.goal.target.copy(stop.target);
+    notifyExteriorTour();
+  };
+  const startExteriorTour = () => {
+    if (phase !== "hero") return;
+    exteriorTour.active = true;
+    exteriorTour.paused = false;
+    setExteriorTourStep(0);
+  };
+  const pauseExteriorTour = () => { if (exteriorTour.active) { exteriorTour.paused = true; notifyExteriorTour(); } };
+  const resumeExteriorTour = () => { if (exteriorTour.active) { exteriorTour.paused = false; notifyExteriorTour(); } };
+  const replayExteriorTour = () => { exteriorTour.active = true; exteriorTour.paused = false; setExteriorTourStep(0); };
+  const exitExteriorTour = () => {
+    exteriorTour.active = false;
+    exteriorTour.paused = false;
+    exteriorTour.elapsed = 0;
+    notifyExteriorTour();
+    frameTower(selectedTower ? towers.find((t) => t.spec.id === selectedTower) ?? null : null);
+  };
+  const advanceExteriorTour = (dt: number) => {
+    if (!exteriorTour.active || exteriorTour.paused) return;
+    exteriorTour.elapsed += dt;
+    const stop = exteriorTourStops[exteriorTour.step];
+    if (exteriorTour.elapsed >= stop.duration) {
+      if (exteriorTour.step >= exteriorTourStops.length - 1) {
+        exteriorTour.active = false;
+        notifyExteriorTour();
+      } else setExteriorTourStep(exteriorTour.step + 1);
+    }
+  };
 
   const placeBand = (b: { entity: Entity }, hit: Hit | null) => {
     if (!hit || hit.level === null) {
@@ -565,9 +732,10 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     walker.path = [];
   };
   const walker = { x: 0, z: 0, yaw: 0, pitch: 0, room: "" as string, target: null as Point | null, path: [] as Point[] };
+  const tour = { active: false, paused: false, index: 0, wait: 0 };
   const keys = new Set<string>();
   const joystick = { x: 0, y: 0 };
-  let phase: "loading" | "hero" | "flying" | "interior" | "error" = "loading";
+  let phase: "loading" | "hero" | "flying" | "dollhouse" | "interior" | "error" = "loading";
   const setPhase = (p: typeof phase, detail?: string) => {
     phase = p;
     cb.onPhase?.(p, detail);
@@ -587,10 +755,41 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     }
   };
 
-  const enterInterior = () => {
+  const tourRoom = (index: number) => {
+    if (!meta || !walkmap || !rooms.length) return;
+    tour.index = (index + rooms.length) % rooms.length;
+    const room = rooms[tour.index];
+    const xs = room.polygon.map((p) => p[0]);
+    const zs = room.polygon.map((p) => p[1]);
+    const goal = walkmap.nearestFree((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2, 6);
+    if (!goal) return;
+    const route = walkmap.findPath(walker.x, walker.z, goal.x, goal.z);
+    walker.path = route ?? [];
+    walker.target = walker.path.shift() ?? goal;
+    tour.wait = 0;
+    cb.onTourRoom?.({ id: room.id, name: room.name, index: tour.index, total: rooms.length });
+  };
+  const startTour = () => {
+    if (phase !== "interior" || !rooms.length) return;
+    tour.active = true;
+    tour.paused = false;
+    tourRoom(0);
+  };
+  const exitTour = () => {
+    tour.active = false;
+    tour.paused = false;
+    tour.wait = 0;
+    stopWalking();
+    cb.onTourRoom?.(null);
+  };
+
+  const enterInterior = (spawnRoomId?: string) => {
     if (!interiorRoot || !meta || !walkmap) return;
     exterior.enabled = false;
     interiorRoot.enabled = true;
+    dollhouseMode = false;
+    setRoofless(false);
+    if (roomHighlight) roomHighlight.enabled = false;
     // Furniture is lit live; a warm ambient matched to the baked rooms keeps it from going muddy.
     scene.ambientLight = new Color(0.34, 0.28, 0.21);
     scene.fog.start = 600;
@@ -599,7 +798,12 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     cam.nearClip = 0.05;
     cam.farClip = 4000;
     setToneMapping(TONEMAP_NEUTRAL);
-    const s = walkmap.nearestFree(meta.spawn.x, meta.spawn.z) ?? { x: meta.spawn.x, z: meta.spawn.z };
+    const requestedRoom = spawnRoomId ? rooms.find((r) => r.id === spawnRoomId) : null;
+    const roomPoint = requestedRoom ? {
+      x: (Math.min(...requestedRoom.polygon.map((p) => p[0])) + Math.max(...requestedRoom.polygon.map((p) => p[0]))) / 2,
+      z: (Math.min(...requestedRoom.polygon.map((p) => p[1])) + Math.max(...requestedRoom.polygon.map((p) => p[1]))) / 2,
+    } : null;
+    const s = walkmap.nearestFree(roomPoint?.x ?? meta.spawn.x, roomPoint?.z ?? meta.spawn.z, 6) ?? { x: meta.spawn.x, z: meta.spawn.z };
     walker.x = s.x;
     walker.z = s.z;
     // PlayCanvas yaw 0 looks along −z; the spawn's yaw is a compass-style bearing in the plan frame.
@@ -609,10 +813,13 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     stopWalking();
     placeWalker();
     updateRoom();
+    setLighting(lightingTime);
     setPhase("interior");
+    if (spawnRoomId) updateRoom();
   };
 
   const exitInteriorNow = () => {
+    exitTour();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     if (interiorRoot) interiorRoot.enabled = false;
     exterior.enabled = true;
@@ -628,6 +835,52 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     setPhase("hero");
   };
 
+  const enterDollhouse = async () => {
+    if (phase === "dollhouse") return;
+    try {
+      await ensureInterior();
+    } catch (error) {
+      setPhase("hero", error instanceof Error ? error.message : "The show residence could not load");
+      return;
+    }
+    if (destroyed || !interiorRoot || !meta || !walkmap) return;
+    exitTour();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    exterior.enabled = false;
+    interiorRoot.enabled = true;
+    dollhouseMode = true;
+    setRoofless(true);
+    if (roomHighlight) roomHighlight.enabled = !!dollhouseRoomId;
+    scene.fog.start = 600;
+    scene.fog.end = 3200;
+    cam.fov = 42;
+    cam.nearClip = 0.05;
+    cam.farClip = 4000;
+    setLighting(lightingTime);
+    dollhouseOrbit.goal.target.copy(INTERIOR_ORIGIN);
+    dollhouseOrbit.goal.yaw = 32;
+    dollhouseOrbit.goal.pitch = 46;
+    dollhouseOrbit.goal.dist = 25;
+    setPhase("dollhouse");
+  };
+
+  const exitDollhouse = () => {
+    if (phase !== "dollhouse") return;
+    dollhouseMode = false;
+    highlightRoom(null);
+    setRoofless(false);
+    if (interiorRoot) interiorRoot.enabled = false;
+    exterior.enabled = true;
+    scene.ambientLight = new Color(0.07, 0.08, 0.13);
+    scene.fog.start = 380;
+    scene.fog.end = 2000;
+    cam.fov = 38;
+    cam.nearClip = 1;
+    cam.farClip = 6000;
+    setToneMapping(TONEMAP_ACES);
+    setPhase("hero");
+  };
+
   let flight: null | {
     t: number;
     duration: number;
@@ -638,7 +891,31 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     lookTo: Vec3;
     fovFrom: number;
     resolve: () => void;
+    finish?: () => void;
   } = null;
+
+  const enterDollhouseRoom = (roomId: string) => {
+    if (phase !== "dollhouse" || !interiorRoot || !meta || !walkmap) return;
+    const room = rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    highlightRoom(roomId);
+    const xs = room.polygon.map((p) => p[0]);
+    const zs = room.polygon.map((p) => p[1]);
+    const s = walkmap.nearestFree((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2, 6);
+    if (!s) return;
+    const from = camera.getPosition().clone();
+    const to = new Vec3(INTERIOR_ORIGIN.x + s.x, INTERIOR_ORIGIN.y + (meta.eyeHeightM ?? 1.6), INTERIOR_ORIGIN.z + s.z);
+    const via = new Vec3(INTERIOR_ORIGIN.x + s.x, INTERIOR_ORIGIN.y + 8, INTERIOR_ORIGIN.z + s.z);
+    const lookFrom = dollhouseOrbit.target.clone();
+    const lookTo = new Vec3(to.x, to.y, to.z - 2);
+    setPhase("flying");
+    flight = { t: 0, duration: options.reducedMotion ? 0.05 : 1.5, from, via, to, lookFrom, lookTo, fovFrom: cam.fov, resolve: () => {}, finish: () => { enterInterior(roomId); } };
+  };
+  const selectDollhouseRoom = (roomId: string) => {
+    if (phase !== "dollhouse" || !rooms.some((room) => room.id === roomId)) return;
+    highlightRoom(roomId);
+    enterDollhouseRoom(roomId);
+  };
 
   const stepInside = async () => {
     if (phase !== "hero" || !pinned) return;
@@ -707,6 +984,7 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     pointers.set(e.pointerId, { x: p.x, y: p.y, sx: p.x, sy: p.y, t: performance.now() });
     canvas.setPointerCapture(e.pointerId);
     idle = 0;
+    if (phase === "hero" && exteriorTour.active) exitExteriorTour();
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -734,6 +1012,24 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
         const k = e.pointerType === "touch" ? 0.28 : 0.2;
         walker.yaw += (p.x - prev.x) * k;
         walker.pitch = clamp(walker.pitch + (p.y - prev.y) * k, -70, 60);
+        prev.x = p.x;
+        prev.y = p.y;
+      }
+      return;
+    }
+    if (phase === "dollhouse") {
+      if (pointers.size === 2 && prev) {
+        prev.x = p.x;
+        prev.y = p.y;
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0) dollhouseOrbit.goal.dist = clamp(dollhouseOrbit.goal.dist * (pinchDist / d), 12, 42);
+        pinchDist = d;
+        return;
+      }
+      if (prev) {
+        dollhouseOrbit.goal.yaw = clamp(dollhouseOrbit.goal.yaw - (p.x - prev.x) * 0.24, -180, 180);
+        dollhouseOrbit.goal.pitch = clamp(dollhouseOrbit.goal.pitch + (p.y - prev.y) * 0.18, 18, 78);
         prev.x = p.x;
         prev.y = p.y;
       }
@@ -785,7 +1081,11 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
       } else {
         setPinned(null);
       }
+    } else if (phase === "dollhouse") {
+      const roomId = dollhouseRoomAt(p.x, p.y);
+      if (roomId) selectDollhouseRoom(roomId);
     } else if (phase === "interior" && (options.touch || e.pointerType !== "mouse")) {
+      if (tour.active) exitTour();
       // Tap to walk: where the tap's ray meets the floor.
       cam.screenToWorld(p.x, p.y, cam.nearClip, rayFrom);
       cam.screenToWorld(p.x, p.y, cam.farClip, rayTo);
@@ -804,6 +1104,11 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   };
 
   const onWheel = (e: WheelEvent) => {
+    if (phase === "dollhouse") {
+      e.preventDefault();
+      dollhouseOrbit.goal.dist = clamp(dollhouseOrbit.goal.dist * Math.exp(e.deltaY * 0.0012), 12, 42);
+      return;
+    }
     if (phase !== "hero") return;
     e.preventDefault();
     orbit.goal.dist = clamp(orbit.goal.dist * Math.exp(e.deltaY * 0.0012), 120, 1200);
@@ -814,6 +1119,7 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     if (phase !== "interior") return;
     const k = e.key.toLowerCase();
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) {
+      if (down && tour.active) exitTour();
       if (down) keys.add(k);
       else keys.delete(k);
       if (k.startsWith("arrow")) e.preventDefault();
@@ -871,6 +1177,7 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   app.on("update", (dt: number) => {
     dt = Math.min(dt, 0.1);
     if (phase === "hero" || phase === "loading") {
+      if (phase === "hero") advanceExteriorTour(dt);
       idle += dt;
       applyOrbit(dt);
     } else if (phase === "flying" && flight) {
@@ -887,8 +1194,11 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
       cam.fov = lerp(f.fovFrom, 56, k);
       if (f.t >= f.duration) {
         flight = null;
+        f.finish?.();
         f.resolve();
       }
+    } else if (phase === "dollhouse") {
+      applyDollhouseOrbit(dt);
     } else if (phase === "interior" && walkmap) {
       let fx = 0;
       let fz = 0;
@@ -916,12 +1226,22 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
         }
       }
       if (len > 0.01) {
-        const speed = (keys.has("shift") ? 3.2 : 1.55) * Math.min(1, len);
+        const speed = (tour.active && !tour.paused ? 1.1 : keys.has("shift") ? 3.2 : 1.55) * Math.min(1, len);
         const m = walkmap.move(walker.x, walker.z, (fx / len) * speed * dt, (fz / len) * speed * dt);
         if (walker.target && m.blocked && Math.hypot(m.x - walker.x, m.z - walker.z) < 0.002) stopWalking();
         walker.x = m.x;
         walker.z = m.z;
         updateRoom();
+      }
+      if (tour.active && !tour.paused && !walker.target && !walker.path.length) {
+        tour.wait += dt;
+        if (tour.wait > 2.6) {
+          if (tour.index >= rooms.length - 1) {
+            void enterDollhouse();
+          } else {
+            tourRoom(tour.index + 1);
+          }
+        }
       }
       placeWalker();
     }
@@ -1010,10 +1330,42 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
       }
     },
     setMoveInput(x, y) {
+      if (x || y) exitTour();
       joystick.x = clamp(x, -1, 1);
       joystick.y = clamp(y, -1, 1);
       if (x || y) stopWalking();
     },
+    setLighting,
+    setStyle(style) {
+      applyResidenceStyle(style);
+    },
+    startTour,
+    pauseTour() {
+      tour.paused = true;
+    },
+    resumeTour() {
+      if (tour.active) tour.paused = false;
+    },
+    nextTourRoom() {
+      if (!tour.active) return;
+      if (tour.index >= rooms.length - 1) {
+        void enterDollhouse();
+      } else {
+        tourRoom(tour.index + 1);
+      }
+    },
+    previousTourRoom() {
+      if (tour.active) tourRoom(tour.index - 1);
+    },
+    exitTour,
+    enterDollhouse,
+    exitDollhouse,
+    selectDollhouseRoom,
+    startExteriorTour,
+    pauseExteriorTour,
+    resumeExteriorTour,
+    replayExteriorTour,
+    exitExteriorTour,
     bindTowerLabel(id, element) {
       const t = towers.find((x) => x.spec.id === id);
       if (t) t.label = element;

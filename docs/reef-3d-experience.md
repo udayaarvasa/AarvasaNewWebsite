@@ -105,3 +105,40 @@ The engine does not care where the residence comes from: it needs a GLB and a `r
 6. **Hosting.** The real residence files are served from the approved origin (`AARVASA_REEF_RESIDENCE_ORIGIN`) once the owner approves that origin.
 
 Until those inputs exist, the residence stays illustrative and is labelled that way.
+
+## Local continuation status (5 December 2026)
+
+The existing engine now also exposes preview-only controls for three material
+looks (`modern`, `scandinavian`, `warm-luxury`), four illustrative lighting
+states, and a collision-safe room tour. The room tour uses the existing
+`residence.json` polygons and walkmap, pauses in each accessible room, and can
+be paused, resumed, stepped, or exited. These are presentation controls; they
+do not turn the synthetic residence into a verified unit or claim solar
+exposure.
+
+The residence also has a roofless dollhouse mode using the same loaded GLB,
+room polygons and collision map. It supports orbit/rotation/zoom, room
+highlighting, selected-room entry and a return path from first person. The
+collection view has a four-stop exterior flyover with pause, resume, replay,
+exit and a handoff into floor exploration. Both controls remain manual-first:
+pointer/touch movement exits an automatic camera sequence.
+
+The floor-selection hint is hidden after a level is pinned. The generated
+metadata contains explicit `Entrance` and `Hallway` zones so those captions win
+over the broader living-room polygon. Website and app copies are kept in step.
+
+The deterministic staged asset record is `docs/reef-3d-asset-manifest.json`.
+The approved CDN remains the tower source; the illustrative residence still
+needs an owner-approved production origin.
+
+Still externally blocked: physical Android/iPhone AR validation and public AR
+enablement, licensed/verified developer floor plans and furniture assets,
+production residence hosting, and measured physical-device FPS results. No
+production upload, AWS provisioning, PR, merge, or flag enablement was done.
+
+Local QA on 5 December 2026 verified the desktop browser journey through the
+exterior flyover, roofless dollhouse, selected-room entry and return to the
+dollhouse. The iPhone 15 Plus simulator is available for a native build check;
+no Android emulator or physical device was connected. Mobile tests ran with
+four PostgreSQL-backed cases skipped because no isolated QA PostgreSQL service
+was configured; SQLite and website suites passed.
