@@ -7,7 +7,7 @@
  *   public/media/experience/residence/           residence.json + residence-{full,lite}.glb
  *                                                from tools/sample-flat/export_walkable.py
  *
- *   node --experimental-strip-types tools/experience/stage-assets.mts [residence-build-dir]
+ *   node --experimental-strip-types tools/experience/stage-assets.mts [residence-build-dir] [destination]
  *
  * The residence build dir defaults to media-pilot/.staging/residence.
  */
@@ -41,11 +41,13 @@ for (const [slug, m] of Object.entries(REEF_RELEASE_MODELS)) {
 }
 
 const build = process.argv[2] ?? join(root, "media-pilot/.staging/residence");
+const destination = process.argv[3] ?? "residence";
 const meta = JSON.parse(await readFile(join(build, "residence.json"), "utf8"));
 if (meta.synthetic !== true || !String(meta.label).includes("Illustrative")) {
   throw new Error("residence.json must be the labelled synthetic residence");
 }
-const out = join(root, "public/media/experience/residence");
+if (!/^[a-z0-9][a-z0-9-]*$/.test(destination)) throw new Error("destination must be a versioned lowercase path segment");
+const out = join(root, "public/media/experience", destination);
 await mkdir(out, { recursive: true });
 for (const [variant, v] of Object.entries(meta.variants as Record<string, { file: string; sha256: string }>)) {
   const src = join(build, v.file);

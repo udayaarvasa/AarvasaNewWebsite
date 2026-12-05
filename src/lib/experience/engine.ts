@@ -227,7 +227,10 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     morning: { ambient: new Color(0.34, 0.38, 0.46), moon: 0.08, fill: 0.78, sky: new Color(0.42, 0.56, 0.78), skyTint: new Color(0.72, 0.82, 1), tone: TONEMAP_ACES, baked: 0.72, interior: 0.34, windowLit: 0.07, windowGain: 0.18, facade: 0.92, street: 0.08, ground: new Color(0.11, 0.12, 0.14), water: new Color(0.035, 0.08, 0.12) },
     day: { ambient: new Color(0.58, 0.64, 0.72), moon: 0.02, fill: 1.18, sky: new Color(0.62, 0.78, 0.98), skyTint: new Color(0.86, 0.94, 1), tone: TONEMAP_ACES, baked: 0.58, interior: 0.2, windowLit: 0.025, windowGain: 0.08, facade: 1.0, street: 0.02, ground: new Color(0.19, 0.2, 0.21), water: new Color(0.04, 0.12, 0.18) },
     "golden-hour": { ambient: new Color(0.36, 0.25, 0.19), moon: 0.03, fill: 0.92, sky: new Color(0.78, 0.40, 0.20), skyTint: new Color(1, 0.72, 0.48), tone: TONEMAP_ACES, baked: 0.68, interior: 0.5, windowLit: 0.14, windowGain: 0.34, facade: 0.86, street: 0.18, ground: new Color(0.12, 0.09, 0.08), water: new Color(0.05, 0.10, 0.14) },
-    night: { ambient: new Color(0.065, 0.075, 0.13), moon: 0.42, fill: 0.22, sky: NIGHT.horizon.clone(), skyTint: new Color(0.9, 0.92, 1), tone: TONEMAP_ACES, baked: 0.72, interior: 0.68, windowLit: 0.25, windowGain: 1.35, facade: 0.58, street: 0.42, ground: NIGHT.ground.clone(), water: new Color(0.01, 0.015, 0.03) },
+    // Keep the night mood, but retain enough neutral ambient and shell exposure for the
+    // entrance waypoint to remain navigable and inspectable. The previous values left the
+    // baked shell nearly black/brown on the first frame, hiding the actual residence detail.
+    night: { ambient: new Color(0.105, 0.115, 0.16), moon: 0.48, fill: 0.30, sky: NIGHT.horizon.clone(), skyTint: new Color(0.9, 0.92, 1), tone: TONEMAP_ACES, baked: 1.02, interior: 0.86, windowLit: 0.25, windowGain: 1.35, facade: 0.58, street: 0.42, ground: NIGHT.ground.clone(), water: new Color(0.01, 0.015, 0.03) },
   };
   let lightingTime: ExperienceTime = "night";
   const setLighting = (time: ExperienceTime) => {

@@ -41,11 +41,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--scene", required=True)
 parser.add_argument("--out", required=True)
 parser.add_argument("--variant", choices=["full", "lite"], default="full")
+parser.add_argument("--profile", choices=["baseline", "enhanced"], default="baseline")
 parser.add_argument("--bake-size", type=int, default=0, help="lightmap bake resolution (default 4096 full, 2048 lite)")
 parser.add_argument("--samples", type=int, default=0, help="Cycles bake samples (default 384 full, 192 lite)")
 parser.add_argument("--skip-bake", action="store_true", help="flat-shaded shell, for checking geometry quickly")
-parser.add_argument("--fill", type=float, default=3.5, help="room fill light, watts per square metre of room")
-parser.add_argument("--key", type=float, default=0.3, help="lightmap exposure: the linear value the median lit interior texel is mapped to")
+parser.add_argument("--fill", type=float, default=0.0, help="room fill light, watts per square metre of room")
+parser.add_argument("--key", type=float, default=0.0, help="lightmap exposure: the linear value the median lit interior texel is mapped to")
 parser.add_argument("--fill-height", type=float, default=1.5, help="height of the room fill lights, metres")
 parser.add_argument("--preview", help="render a still from the arrival point to this PNG and stop (for tuning light)")
 args = parser.parse_args(argv)
@@ -57,6 +58,9 @@ SAMPLES = args.samples or (384 if FULL else 192)
 ASSET_TRIS = 8000 if FULL else 2500
 BUILT_TRIS = 2000 if FULL else 800
 TEX_MAX = 512 if FULL else 256
+ENHANCED = args.profile == "enhanced"
+FILL_WATTS = args.fill or (4.25 if ENHANCED else 3.5)
+LIGHTMAP_KEY = args.key or (0.42 if ENHANCED else 0.3)
 
 LABEL = "Illustrative show residence — not a real REEF unit"
 ROOM_NAMES = {
@@ -130,8 +134,8 @@ for r in scene_json["rooms"]:
     sx, sz = max(px) - min(px), max(pz) - min(pz)
     data = bpy.data.lights.new(f"fill-{r['id']}", "POINT")
     data.shadow_soft_size = 0.6
-    data.energy = args.fill * sx * sz
-    data.color = (1.0, 0.82, 0.64)
+    data.energy = FILL_WATTS * sx * sz
+    data.color = (1.0, 0.93, 0.86) if ENHANCED else (1.0, 0.82, 0.64)
     fill = bpy.data.objects.new(f"fill-{r['id']}", data)
     fill.location = ((min(px) + max(px)) / 2, -(min(pz) + max(pz)) / 2, args.fill_height)
     coll["lights"].objects.link(fill)
@@ -336,9 +340,15 @@ for o in scene.objects:
 
 arch = coll["architecture"]
 ceil = coll["ceiling"]
-shell_parts = [o for o in list(arch.objects) + list(ceil.objects)
-               if o.type == "MESH" and not o.name.endswith("-glass")
-               and not o.name.startswith(("downlight-disc", "cove-led"))]
+arch_anchor = bpy.data.objects.get("walls") or bpy.data.objects.get("architecture")
+if arch_anchor is None:
+    raise SystemExit("walkable export requires an architecture or walls mesh")
+if bpy.data.objects.get("walls") is None and arch_anchor.name == "architecture":
+    shell_parts = [arch_anchor]
+else:
+    shell_parts = [o for o in list(arch.objects) + list(ceil.objects)
+                   if o.type == "MESH" and not o.name.endswith("-glass")
+                   and not o.name.startswith(("downlight-disc", "cove-led"))]
 # The generator wrote some closed wall boxes with their faces pointing inwards. A render
 # flips back faces toward the camera, so the panoramas looked right, but a bake has no
 # camera: a room-facing side that points into the wall bakes black. Point closed meshes'
@@ -362,8 +372,12 @@ for o in shell_parts:
 bpy.ops.object.select_all(action="DESELECT")
 for o in shell_parts:
     o.select_set(True)
-bpy.context.view_layer.objects.active = bpy.data.objects["walls"]
-bpy.ops.object.join()
+# The enhanced builder may already have joined the open dollhouse shell during its
+# intermediate export. Reuse that mesh instead of making the walkable export depend
+# on the pre-join object name.
+bpy.context.view_layer.objects.active = arch_anchor
+if len(shell_parts) > 1:
+    bpy.ops.object.join()
 shell = bpy.context.view_layer.objects.active
 shell.name = "shell"
 me = shell.data
@@ -429,7 +443,7 @@ if not args.skip_bake:
     # are warm (red ≥ blue); sky-lit ones are blue.
     lit = lum[(lum > 1e-4) & (px[..., 0] >= px[..., 2])]
     p50 = float(np.percentile(lit, 50)) if lit.size else 1.0
-    exposure = args.key / max(p50, 1e-6)
+    exposure = LIGHTMAP_KEY / max(p50, 1e-6)
     x = px * exposure
     shoulder = 0.7
     y = np.where(x <= shoulder, x, shoulder + (1 - shoulder) * (1 - np.exp(-(x - shoulder) / (1 - shoulder))))
@@ -444,7 +458,7 @@ if not args.skip_bake:
     if STORE_SIZE != BAKE_SIZE:
         final.scale(STORE_SIZE, STORE_SIZE)
     final.pack()
-    exposure_info = {"p50": p50, "key": args.key, "exposure": exposure}
+    exposure_info = {"p50": p50, "key": LIGHTMAP_KEY, "exposure": exposure}
 else:
     final = None
     exposure_info = None
@@ -531,7 +545,7 @@ meta.update({
     "label": LABEL,
     "synthetic": True,
     "notice": "A generated two-bedroom sample flat. Not a REEF floor plan, not a real unit; sizes, layout, finishes and furniture are illustrative.",
-    "source": {"scene": scene_json.get("id"), "blender": bpy.app.version_string},
+    "source": {"scene": scene_json.get("id"), "blender": bpy.app.version_string, "profile": args.profile},
     "frame": "metres; x east, y up, z south (glTF / plan frame)",
     "ceilingHeightM": scene_json.get("ceilingHeightM", 2.9),
     "eyeHeightM": EYE_HEIGHT,
