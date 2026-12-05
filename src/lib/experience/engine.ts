@@ -32,7 +32,7 @@ import {
   type RenderComponent,
 } from "playcanvas";
 import { levelAt, levelSpan, rayBox } from "./levels.ts";
-import { applyWindowShader, createCity, createLevelBand, createPodium, createSky, NIGHT } from "./night-scene.ts";
+import { applyWindowShader, createCity, createLevelBand, createPodium, createSky, NIGHT, setSceneryLighting, tintSky } from "./night-scene.ts";
 import { areaAt, type RoomArea } from "./rooms.ts";
 import {
   MODEL_SCALE,
@@ -66,6 +66,7 @@ type TowerRuntime = {
   loaded: boolean;
   label: HTMLElement | null;
   materials: StandardMaterial[];
+  baseMaterials: Map<StandardMaterial, Color>;
 };
 
 /** glTF container resources expose instantiateRenderEntity; check the shape, not the class. */
@@ -222,11 +223,11 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
   warmFill.setEulerAngles(-12, -20, 0);
   exterior.addChild(warmFill);
 
-  const lightingPresets: Record<ExperienceTime, { ambient: Color; moon: number; fill: number; sky: Color; tone: number; baked: number; interior: number }> = {
-    morning: { ambient: new Color(0.28, 0.31, 0.38), moon: 0.2, fill: 0.7, sky: new Color(0.32, 0.42, 0.58), tone: TONEMAP_ACES, baked: 0.82, interior: 0.42 },
-    day: { ambient: new Color(0.48, 0.52, 0.58), moon: 0.05, fill: 1.0, sky: new Color(0.52, 0.68, 0.88), tone: TONEMAP_ACES, baked: 0.68, interior: 0.28 },
-    "golden-hour": { ambient: new Color(0.28, 0.20, 0.16), moon: 0.08, fill: 1.15, sky: new Color(0.62, 0.34, 0.18), tone: TONEMAP_ACES, baked: 0.78, interior: 0.62 },
-    night: { ambient: new Color(0.07, 0.08, 0.13), moon: 0.55, fill: 0.28, sky: NIGHT.horizon.clone(), tone: TONEMAP_ACES, baked: 1, interior: 0.9 },
+  const lightingPresets: Record<ExperienceTime, { ambient: Color; moon: number; fill: number; sky: Color; skyTint: Color; tone: number; baked: number; interior: number; windowLit: number; windowGain: number; facade: number; street: number; ground: Color; water: Color }> = {
+    morning: { ambient: new Color(0.34, 0.38, 0.46), moon: 0.08, fill: 0.78, sky: new Color(0.42, 0.56, 0.78), skyTint: new Color(0.72, 0.82, 1), tone: TONEMAP_ACES, baked: 0.72, interior: 0.34, windowLit: 0.07, windowGain: 0.18, facade: 0.92, street: 0.08, ground: new Color(0.11, 0.12, 0.14), water: new Color(0.035, 0.08, 0.12) },
+    day: { ambient: new Color(0.58, 0.64, 0.72), moon: 0.02, fill: 1.18, sky: new Color(0.62, 0.78, 0.98), skyTint: new Color(0.86, 0.94, 1), tone: TONEMAP_ACES, baked: 0.58, interior: 0.2, windowLit: 0.025, windowGain: 0.08, facade: 1.0, street: 0.02, ground: new Color(0.19, 0.2, 0.21), water: new Color(0.04, 0.12, 0.18) },
+    "golden-hour": { ambient: new Color(0.36, 0.25, 0.19), moon: 0.03, fill: 0.92, sky: new Color(0.78, 0.40, 0.20), skyTint: new Color(1, 0.72, 0.48), tone: TONEMAP_ACES, baked: 0.68, interior: 0.5, windowLit: 0.14, windowGain: 0.34, facade: 0.86, street: 0.18, ground: new Color(0.12, 0.09, 0.08), water: new Color(0.05, 0.10, 0.14) },
+    night: { ambient: new Color(0.065, 0.075, 0.13), moon: 0.42, fill: 0.22, sky: NIGHT.horizon.clone(), skyTint: new Color(0.9, 0.92, 1), tone: TONEMAP_ACES, baked: 0.72, interior: 0.68, windowLit: 0.25, windowGain: 1.35, facade: 0.58, street: 0.42, ground: NIGHT.ground.clone(), water: new Color(0.01, 0.015, 0.03) },
   };
   let lightingTime: ExperienceTime = "night";
   const setLighting = (time: ExperienceTime) => {
@@ -236,7 +237,24 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     if (moon.light) moon.light.intensity = p.moon;
     if (warmFill.light) warmFill.light.intensity = p.fill;
     cam.clearColor = p.sky;
+    tintSky(sky, p.skyTint);
+    setSceneryLighting(city, { windowLit: p.windowLit, windowGain: p.windowGain, street: p.street, ground: p.ground, water: p.water });
     setToneMapping(p.tone);
+    for (const tower of towers) {
+      for (const material of tower.materials) {
+        const name = material.name.toLowerCase();
+        const base = tower.baseMaterials.get(material) ?? material.diffuse.clone();
+        if (name.includes("glass") || name.includes("glazing")) {
+          material.diffuse = new Color(base.r * (time === "night" ? 0.14 : 0.7), base.g * (time === "night" ? 0.16 : 0.78), base.b * (time === "night" ? 0.22 : 0.92));
+          applyWindowShader(material, { lit: p.windowLit, floorM: tower.spec.levels.levelStep * MODEL_SCALE, offsetM: PODIUM.height + (tower.spec.levels.residentialBaseY - tower.spec.levels.groundY) * MODEL_SCALE, columnM: 2.4, gain: p.windowGain, seed: tower.spec.label.length * 3.7 });
+        } else if (name.includes("water") || name.includes("pool")) {
+          material.diffuse = new Color(base.r * 0.75, base.g * 0.85, base.b);
+        } else {
+          material.diffuse = new Color(clamp(base.r * p.facade, 0, 1), clamp(base.g * p.facade, 0, 1), clamp(base.b * p.facade, 0, 1));
+        }
+        material.update();
+      }
+    }
     for (const light of interiorLights) if (light.light) light.light.intensity = p.interior;
     if (interiorRoot) {
       for (const { material } of materialsOf(interiorRoot)) {
@@ -261,17 +279,18 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     root.setPosition(spec.placement.x, PODIUM.height, spec.placement.z);
     root.setEulerAngles(0, spec.placement.yawDeg, 0);
     exterior.addChild(root);
-    return { spec, root, min: [-20, 0, -20], max: [20, 60, 20], loaded: false, label: null, materials: [] };
+    return { spec, root, min: [-20, 0, -20], max: [20, 60, 20], loaded: false, label: null, materials: [], baseMaterials: new Map() };
   });
 
   const nightMaterial = (t: TowerRuntime, material: StandardMaterial) => {
     const name = material.name.toLowerCase();
+    t.baseMaterials.set(material, material.diffuse.clone());
     const floorM = t.spec.levels.levelStep * MODEL_SCALE;
     const offsetM = PODIUM.height + (t.spec.levels.residentialBaseY - t.spec.levels.groundY) * MODEL_SCALE;
     if (name.includes("glass") || name.includes("glazing")) {
       material.diffuse = new Color(0.03, 0.035, 0.05);
       material.emissive = new Color(0, 0, 0);
-      applyWindowShader(material, { lit: 0.58, floorM, offsetM, columnM: 2.4, gain: 2.4, seed: t.spec.label.length * 3.7 });
+      applyWindowShader(material, { lit: 0.25, floorM, offsetM, columnM: 2.4, gain: 1.35, seed: t.spec.label.length * 3.7 });
     } else if (name.includes("crown") || name.includes("brass") || name.includes("bronze") || name.includes("warm")) {
       material.emissive = new Color(1.0, 0.68, 0.38);
       material.emissiveIntensity = 0.55;

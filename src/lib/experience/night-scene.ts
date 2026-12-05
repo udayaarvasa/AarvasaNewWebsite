@@ -237,6 +237,21 @@ export function createSky(app: AppBase, radius = 3200): Entity {
   return e;
 }
 
+/** Tint the generated sky without rebuilding its mesh. The dome carries the
+ * day-to-night gradient in vertex colours; this multiplier keeps the lighting
+ * states inexpensive on phones while still changing the actual sky, not only
+ * the camera clear colour.
+ */
+export function tintSky(sky: Entity, tint: Color): void {
+  for (const render of sky.findComponents("render") as import("playcanvas").RenderComponent[]) {
+    for (const instance of render.meshInstances) {
+      const material = instance.material as StandardMaterial;
+      material.emissive = tint;
+      material.update();
+    }
+  }
+}
+
 export type CityOptions = {
   /** Keep this disc around the origin free for the podium. */
   clearRadius: number;
@@ -290,6 +305,7 @@ export function createCity(app: AppBase, opts: CityOptions): Entity {
     }
   }
   const buildingMat = new StandardMaterial();
+  buildingMat.name = "city-building";
   buildingMat.diffuse = new Color(0.035, 0.04, 0.055);
   buildingMat.gloss = 0.35;
   buildingMat.metalness = 0;
@@ -299,6 +315,7 @@ export function createCity(app: AppBase, opts: CityOptions): Entity {
   root.addChild(entityWith("city-blocks", blocks.build(app.graphicsDevice), buildingMat));
 
   const streetMat = unlit(new Color(0.9, 0.55, 0.25), { vertexColors: true, additive: true });
+  streetMat.name = "city-street";
   streetMat.cull = CULLFACE_NONE;
   streetMat.update();
   root.addChild(entityWith("city-streets", streets.build(app.graphicsDevice), streetMat));
@@ -307,6 +324,7 @@ export function createCity(app: AppBase, opts: CityOptions): Entity {
   const e = opts.extent + pitch * 2;
   ground.quad([-e, 0, e], [e, 0, e], [e, 0, -e], [-e, 0, -e], [0, 1, 0]);
   const groundMat = new StandardMaterial();
+  groundMat.name = "city-ground";
   groundMat.diffuse = NIGHT.ground.clone();
   groundMat.gloss = 0.2;
   groundMat.update();
@@ -316,6 +334,7 @@ export function createCity(app: AppBase, opts: CityOptions): Entity {
   const river = new MeshBuilder();
   river.quad([-e, 0.4, riverZ0], [e, 0.4, riverZ0], [e, 0.4, riverZ1], [-e, 0.4, riverZ1], [0, 1, 0]);
   const riverMat = new StandardMaterial();
+  riverMat.name = "city-water";
   riverMat.diffuse = new Color(0.01, 0.015, 0.03);
   riverMat.gloss = 0.92;
   riverMat.useMetalness = true;
@@ -328,12 +347,39 @@ export function createCity(app: AppBase, opts: CityOptions): Entity {
     bridge.box(bx, (riverZ0 + riverZ1) / 2, 22, riverZ0 - riverZ1 + 30, 6, 9);
   }
   const bridgeMat = new StandardMaterial();
+  bridgeMat.name = "city-bridge";
   bridgeMat.diffuse = new Color(0.05, 0.05, 0.06);
   bridgeMat.emissive = new Color(0.5, 0.36, 0.2);
   bridgeMat.emissiveIntensity = 0.35;
   bridgeMat.update();
   root.addChild(entityWith("bridges", bridge.build(app.graphicsDevice), bridgeMat));
   return root;
+}
+
+export function setSceneryLighting(root: Entity, opts: { windowLit: number; windowGain: number; street: number; ground: Color; water: Color }): void {
+  for (const render of root.findComponents("render") as import("playcanvas").RenderComponent[]) {
+    for (const instance of render.meshInstances) {
+      const material = instance.material as StandardMaterial;
+      switch (material.name) {
+        case "city-building":
+          applyWindowShader(material, { lit: opts.windowLit, floorM: 3.6, columnM: 3.2, gain: opts.windowGain, seed: 11 });
+          break;
+        case "city-street":
+        case "city-bridge":
+          material.emissiveIntensity = opts.street;
+          material.update();
+          break;
+        case "city-ground":
+          material.diffuse = opts.ground;
+          material.update();
+          break;
+        case "city-water":
+          material.diffuse = opts.water;
+          material.update();
+          break;
+      }
+    }
+  }
 }
 
 /**

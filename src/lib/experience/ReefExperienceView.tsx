@@ -78,6 +78,7 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
   const [locked, setLocked] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [mobileSheet, setMobileSheet] = useState(true);
+  const [mobilePanelsOpen, setMobilePanelsOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [enteredLevel, setEnteredLevel] = useState<PickedLevel | null>(null);
   const [style, setStyle] = useState<ExperienceStyle>("modern");
@@ -349,7 +350,8 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
 
       {/* ── Tower / level panel ──────────────────────────────────────── */}
       {hero && tower && !panel && (
-        <aside className="rx-panel rx-detail" aria-label={`${tower.label} details`}>
+        <aside className={`rx-panel rx-detail${touch && !mobilePanelsOpen ? " rx-mobile-collapsed" : ""}`} aria-label={`${tower.label} details`}>
+          {touch && <button type="button" className="rx-panel-toggle" onClick={() => setMobilePanelsOpen((v) => !v)}>{mobilePanelsOpen ? "Collapse details" : "Show details"}</button>}
           <p className="rx-eyebrow">{tower.label} · {pick?.towerId === tower.id ? "Show residence" : tower.district}</p>
           <h2 className="rx-level">{pick?.towerId === tower.id ? `Level ${pick.level}` : tower.label}</h2>
           <div className="rx-stepper" role="group" aria-label="Choose a level">
@@ -386,7 +388,8 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
 
       {/* ── Nav panels ───────────────────────────────────────────────── */}
       {hero && panel && (
-        <aside className="rx-panel rx-detail rx-info" aria-label={panel}>
+        <aside className={`rx-panel rx-detail rx-info${touch && !mobilePanelsOpen ? " rx-mobile-collapsed" : ""}`} aria-label={panel}>
+          {touch && <button type="button" className="rx-panel-toggle" onClick={() => setMobilePanelsOpen((v) => !v)}>{mobilePanelsOpen ? "Collapse panel" : "Show panel"}</button>}
           <button type="button" className="rx-close" onClick={() => setPanel(null)} aria-label="Close">✕</button>
           {panel === "residences" && (
             <>
@@ -428,7 +431,8 @@ export default function ReefExperienceView(props: ReefExperienceProps) {
       )}
 
       {hero && (
-        <aside className="rx-panel rx-controls" aria-label="Experience controls">
+        <aside className={`rx-panel rx-controls${touch && !mobilePanelsOpen ? " rx-mobile-collapsed" : ""}`} aria-label="Experience controls">
+          {touch && <button type="button" className="rx-panel-toggle" onClick={() => setMobilePanelsOpen((v) => !v)}>{mobilePanelsOpen ? "Collapse controls" : "Show controls"}</button>}
           <p className="rx-eyebrow">View controls</p>
           <label className="rx-control-label">Interior style
             <select value={style} onChange={(e) => changeStyle(e.target.value as ExperienceStyle)}>
