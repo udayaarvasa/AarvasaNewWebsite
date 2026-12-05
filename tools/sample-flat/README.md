@@ -48,3 +48,34 @@ Outputs, in the gitignored `media-pilot/.staging/sample-flat/final/`: `pano-<roo
 ## Replacing the sample with a real apartment
 
 Same pipeline, real inputs: a canonical scene built from a dimensioned unit plan (rooms, doors, windows, ceiling heights) and a finishes schedule, and licensed furniture. See `docs/apartment-tour-pipeline.md`. The viewer, tour manifest and hotspot aiming do not change.
+
+## Walkable night export (the REEF 3D experience)
+
+`export_walkable.py` turns the final `sample-flat.blend` into the walkable show residence of `/experience/reef` (`docs/reef-3d-experience.md`):
+
+```bash
+../../tools/blender/Blender.app/Contents/MacOS/Blender --background media-pilot/.staging/sample-flat/final/sample-flat.blend --python tools/sample-flat/export_walkable.py -- --scene media-pilot/.staging/sample-flat/scene.json --out media-pilot/.staging/residence --variant full
+```
+
+Run it again with `--variant lite`, then stage both with `node --experimental-strip-types tools/experience/stage-assets.mts`.
+
+**What it does:**
+
+- **Night.** Drops the generated city and the cameras, and gives the world a dark night sky. It dims the cove strips and adds one soft warm fill light per room.
+- **Walkmap.** Slices walls and furniture at 0.2, 0.5, 0.9 and 1.4 m, rasterises the slices into 5 cm cells, grows them by the walker's 0.2 m radius, and flood-fills from the arrival point. The run fails if any room has less than 1 m² to walk in.
+- **Lightmap.**
+  - Joins walls, floors and ceilings into one shell. Closed meshes get their faces pointed outward first, because a bake has no camera to flip back faces.
+  - Bakes Cycles COMBINED lighting onto a new `Lightmap` UV set, then auto-exposes it on the mid-tones with a soft shoulder.
+  - Stores it as an sRGB JPEG: 4096 px for full, 2048 px for lite.
+  - The engine draws it unlit, as material `baked-shell`.
+- **Budget.** Decimates furniture to 8,000 / 2,000 triangles (full) or 2,500 / 800 (lite), and caps textures at 512 or 256 px.
+- **Metadata.** Writes `residence.json`:
+  - `synthetic: true` and the label "Illustrative show residence — not a real REEF unit";
+  - rooms and an entrance zone for the captions, the spawn point, the lamp positions, the walkmap;
+  - each GLB's size and sha256.
+
+**Options:**
+
+- `--preview out.png`: renders a still from the arrival point instead of exporting, for tuning the light.
+- `--fill`: the fill-light strength in W/m².
+- `--skip-bake`: exports without a lightmap.
