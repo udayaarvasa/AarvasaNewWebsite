@@ -7,7 +7,8 @@ has been changed, and public AR remains gated.
 
 | Item | Value |
 | --- | --- |
-| Website commit | `75a70e8e5507018f11e4b6c736068000989e8123` |
+| Website enhanced-v2 asset baseline | `75a70e8e5507018f11e4b6c736068000989e8123` |
+| Website closure commit | `092d0a2983538bd81d6d09087f9c98423ec8eb9d` |
 | Mobile commit after closure | `575b7e7f60bf297b0456c6da57a177c71ef66088` |
 | Feature flags | Website `AARVASA_REEF_EXPERIENCE=1`; mobile `VITE_REEF_EXPERIENCE=1` |
 | Residence profile | `enhanced` / `reef-enhanced-residence-v2` |

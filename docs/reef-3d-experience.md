@@ -138,8 +138,8 @@ production upload, AWS provisioning, PR, merge, or flag enablement was done.
 
 ## Engineering closure baseline (6 December 2026)
 
-Website closure baseline: `75a70e8e5507018f11e4b6c736068000989e8123` plus the
-owner-preview/release-package closure commit recorded after this note. Mobile
+Website enhanced-v2 asset baseline: `75a70e8e5507018f11e4b6c736068000989e8123`;
+website closure commit: `092d0a2983538bd81d6d09087f9c98423ec8eb9d`. Mobile
 closure commit: `575b7e7f60bf297b0456c6da57a177c71ef66088`.
 The mobile
 stager now requires the `enhanced` profile by default, verifies all SHA-256
