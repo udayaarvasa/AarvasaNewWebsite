@@ -175,9 +175,12 @@ model MobileRefreshToken {
   consumedAt    DateTime?
   revokedAt     DateTime?
   replacedByHash String?
+  /// One sign-in's lineage. Reuse of a spent token revokes every token in it.
+  familyId      String
   createdAt     DateTime  @default(now())
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([familyId])
   @@index([userId, expiresAt])
 }
 

@@ -17,4 +17,9 @@ export const mobileRefreshSchema = z.object({
   refreshToken: z.string().min(1, "Refresh token is required"),
 });
 
+export const mobileLogoutSchema = z.object({
+  refreshToken: z.string().min(1, "Refresh token is required").max(4096),
+  allDevices: z.boolean().optional(),
+});
+
 export type MobileLoginInput = z.input<typeof mobileLoginSchema>;

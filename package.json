@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test --experimental-strip-types \"test/**/*.test.ts\"",
+    "test:refresh-pg": "npx tsx --test test-integration/mobile-refresh-pg.test.mts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
