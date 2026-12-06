@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose"
+import { randomUUID } from "node:crypto"
 
 /**
  * Token auth for native clients (iOS/Android).
@@ -56,6 +57,9 @@ async function sign(user: MobileUser, typ: TokenType, maxAge: number) {
     .setIssuer(ISSUER)
     .setAudience(AUDIENCE)
     .setIssuedAt()
+    // Unique per token: refresh rotation stores tokens by hash, and without a
+    // jti two tokens for one user in the same second would be byte-identical.
+    .setJti(randomUUID())
     .setExpirationTime(Math.floor(Date.now() / 1000) + maxAge)
     .sign(getSecret())
 }

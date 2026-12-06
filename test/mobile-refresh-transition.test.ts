@@ -27,3 +27,12 @@ test("fails closed for absent or overlong transition settings", () => {
   const tooLong = readLegacyRefreshTransitionConfig(env("1", "2000", String(2001 + MAX_LEGACY_REFRESH_GRACE_SECONDS)))
   assert.equal(legacyRefreshTransitionExpiry(legacy, tooLong, 2001), null)
 })
+
+test("each issued refresh token is unique, even within one second", async () => {
+  process.env.AUTH_SECRET ??= "unit-test-secret-0000000000000000000000";
+  const { issueTokens, verifyMobileToken } = await import("../src/lib/mobile-auth.ts");
+  const user = { id: "u1", email: null, name: null, role: "USER" };
+  const [a, b] = await Promise.all([issueTokens(user), issueTokens(user)]);
+  assert.notEqual(a.refreshToken, b.refreshToken, "rotation stores tokens by hash, so twins would collide");
+  assert.ok(await verifyMobileToken(a.refreshToken, "refresh"));
+});
