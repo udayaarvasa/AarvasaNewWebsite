@@ -45,6 +45,7 @@ import {
   type TowerSpec,
 } from "./types.ts";
 import { createWalkmap, type Walkmap } from "./walkmap.ts";
+import { resolveProtectedMediaUrl } from "@/lib/media/client-signed-url";
 
 const DEG = Math.PI / 180;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -75,7 +76,7 @@ function isContainer(value: unknown): value is ContainerResource {
 }
 
 async function fetchBytes(url: string, onProgress?: (f: number) => void, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const resolvedUrl = await resolveProtectedMediaUrl(url, signal);
+  const resolvedUrl = await resolveProtectedMediaUrl(url, { signal });
   const res = await fetch(resolvedUrl, { mode: "cors", credentials: "same-origin", signal });
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status})`);
   const total = Number(res.headers.get("content-length")) || 0;
@@ -98,30 +99,6 @@ async function fetchBytes(url: string, onProgress?: (f: number) => void, signal?
   }
   onProgress(1);
   return out.buffer;
-}
-
-/** Sign allow-listed production models after the viewer route authenticated. */
-async function resolveProtectedMediaUrl(rawUrl: string, signal?: AbortSignal): Promise<string> {
-  if (process.env.NODE_ENV !== "production") return rawUrl;
-  let asset: URL;
-  try { asset = new URL(rawUrl, window.location.href); } catch { return rawUrl; }
-  const path = asset.pathname.replace(/^\/+/, "");
-  if (!path.startsWith("m/")) return rawUrl;
-  const response = await fetch("/api/media/signed-url", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path }),
-    signal,
-  });
-  if (!response.ok) throw new Error(`Protected model authorization failed (${response.status})`);
-  const body = await response.json() as { url?: unknown };
-  if (typeof body.url !== "string") throw new Error("Protected model authorization response is invalid");
-  const signed = new URL(body.url);
-  if (signed.protocol !== "https:" || !signed.hostname.endsWith(".cloudfront.net") || (!signed.searchParams.has("Expires") && !signed.searchParams.has("Policy"))) {
-    throw new Error("Protected model authorization response is invalid");
-  }
-  return signed.toString();
 }
 
 function loadContainer(app: AppBase, name: string, bytes: ArrayBuffer): Promise<ContainerResource> {
@@ -431,7 +408,8 @@ export function createReefExperience(host: HTMLElement, options: ExperienceOptio
     }
   };
 
-  const metaReady = fetch(options.residence.metaUrl, { credentials: "same-origin", signal: ac.signal })
+  const metaReady = resolveProtectedMediaUrl(options.residence.metaUrl, { signal: ac.signal })
+    .then((url) => fetch(url, { credentials: "same-origin", signal: ac.signal }))
     .then((r) => {
       if (!r.ok) throw new Error(`Residence metadata ${r.status}`);
       return r.json() as Promise<ResidenceMeta>;
