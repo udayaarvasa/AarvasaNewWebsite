@@ -58,6 +58,31 @@ describe("private-database web runtime", () => {
     for (const k of ["DATABASE_URL", ...APP_CONFIG_SECRET_KEYS]) assert.equal(env[k], undefined, k);
   });
 
+  it("keeps signer disabled by default and scopes optional secret access to its exact ARN", () => {
+    const defaultTask = ofType("AWS::ECS::TaskDefinition")[0];
+    const defaultWeb = defaultTask.ContainerDefinitions[0];
+    assert.equal(defaultWeb.Environment.some((entry: any) => entry.Name === "AARVASA_CLOUDFRONT_SIGNER_ENABLED"), false);
+    assert.equal(ofType("AWS::IAM::Policy").some((policy) => JSON.stringify(policy).includes("cloudfront-signing")), false);
+
+    const signerApp = new App();
+    const signerStack = new AppRuntimeProdStack(signerApp, "AppRuntimeSignerTest", {
+      env: { account: "123456789012", region: "us-east-1" },
+      namePrefix: "aarvasa-web-prod", vpcId: "vpc-0123456789abcdef0",
+      availabilityZones: ["us-east-1a", "us-east-1b"],
+      publicSubnetIds: ["subnet-aaaaaaaaaaaaaaaaa", "subnet-bbbbbbbbbbbbbbbbb"],
+      databaseSecurityGroupId: "sg-0databasedatabase", databaseSecretName: "aarvasa/prod/database/app-runtime",
+      appConfigSecretName: "aarvasa/prod/web/app-config", cloudFrontPrefixListId: "pl-3b927c52",
+      imageRepositoryName: "aarvasa-web", imageTag: "abc1234",
+      cloudFrontSignerSecretArn: "arn:aws:secretsmanager:us-east-1:123456789012:secret:cloudfront-signing-key-abcd-123456",
+      cloudFrontPublicKeyId: "K1234567890123", cloudFrontMediaOrigin: "https://models.example.cloudfront.net",
+    });
+    const signerTemplate = Template.fromStack(signerStack).toJSON() as { Resources: Record<string, Res> };
+    const policies = Object.values(signerTemplate.Resources).filter((resource) => resource.Type === "AWS::IAM::Policy");
+    const secretPolicy = policies.find((resource) => JSON.stringify(resource.Properties).includes("cloudfront-signing-key-abcd-123456"));
+    assert.ok(secretPolicy, "configured signer adds a policy for its exact secret");
+    assert.equal(JSON.stringify(secretPolicy.Properties).includes("Resource\":\"*"), false);
+  });
+
   it("runs two tasks with public IPs (no NAT gateway) and rolls back a failed deployment", () => {
     const [svc] = ofType("AWS::ECS::Service");
     assert.equal(svc.DesiredCount, 2);

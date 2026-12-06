@@ -85,6 +85,10 @@ export interface AppRuntimeProdStackProps extends StackProps {
   readonly cloudFrontPrefixListId: string;
   readonly imageRepositoryName: string;
   readonly imageTag: string;
+  /** Optional, exact CloudFront signing secret. Omit to keep the signer disabled. */
+  readonly cloudFrontSignerSecretArn?: string;
+  readonly cloudFrontPublicKeyId?: string;
+  readonly cloudFrontMediaOrigin?: string;
   /** Tasks to run. Two keeps the site up through a task replacement. */
   readonly desiredCount?: number;
 }
@@ -100,6 +104,13 @@ export class AppRuntimeProdStack extends Stack {
 
     if (props.availabilityZones.length !== props.publicSubnetIds.length || props.publicSubnetIds.length < 2) {
       throw new Error("Give at least two public subnets, one per availability zone, in matching order.");
+    }
+    const signerConfigured = Boolean(props.cloudFrontSignerSecretArn || props.cloudFrontPublicKeyId || props.cloudFrontMediaOrigin);
+    if (signerConfigured && !(props.cloudFrontSignerSecretArn && props.cloudFrontPublicKeyId && props.cloudFrontMediaOrigin)) {
+      throw new Error("Configure the CloudFront signer secret, key ID, and media origin together.");
+    }
+    if (props.cloudFrontSignerSecretArn && !/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:[A-Za-z0-9/_+=.@-]+$/.test(props.cloudFrontSignerSecretArn)) {
+      throw new Error("CloudFront signer secret must be an exact Secrets Manager ARN.");
     }
 
     const vpc = Vpc.fromVpcAttributes(this, "Vpc", {
@@ -146,13 +157,26 @@ export class AppRuntimeProdStack extends Stack {
       memoryLimitMiB: 1024,
       runtimePlatform: { cpuArchitecture: CpuArchitecture.X86_64, operatingSystemFamily: OperatingSystemFamily.LINUX },
     });
+    const signerSecret = props.cloudFrontSignerSecretArn
+      ? Secret.fromSecretCompleteArn(this, "CloudFrontSignerSecret", props.cloudFrontSignerSecretArn)
+      : undefined;
+    signerSecret?.grantRead(taskDefinition.taskRole);
     taskDefinition.addContainer("web", {
       image: ContainerImage.fromEcrRepository(
         Repository.fromRepositoryName(this, "Images", props.imageRepositoryName),
         props.imageTag,
       ),
       portMappings: [{ containerPort: CONTAINER_PORT }],
-      environment: { NODE_ENV: "production", AUTH_TRUST_HOST: "true" },
+      environment: {
+        NODE_ENV: "production",
+        AUTH_TRUST_HOST: "true",
+        ...(signerSecret ? {
+          AARVASA_CLOUDFRONT_SIGNER_ENABLED: "1",
+          AARVASA_CLOUDFRONT_PUBLIC_KEY_ID: props.cloudFrontPublicKeyId!,
+          AARVASA_CLOUDFRONT_MEDIA_ORIGIN: props.cloudFrontMediaOrigin!,
+          AARVASA_CLOUDFRONT_SIGNER_SECRET_ARN: props.cloudFrontSignerSecretArn!,
+        } : {}),
+      },
       secrets: {
         DATABASE_URL: EcsSecret.fromSecretsManager(databaseSecret, "url"),
         ...Object.fromEntries(APP_CONFIG_SECRET_KEYS.map((k) => [k, EcsSecret.fromSecretsManager(appConfigSecret, k)])),
