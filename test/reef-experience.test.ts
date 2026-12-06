@@ -248,3 +248,20 @@ test("gate: the REEF page reads its flag per request, so a task-definition chang
   assert.ok(body.indexOf("await connection();") < gate, "rendered per request before the flag is read");
   assert.ok(gate < body.indexOf("await auth()"), "a disabled experience is a 404, not a sign-in prompt");
 });
+
+test("gate: every REEF entry link reads the runtime flag, so a prerendered page cannot freeze it", () => {
+  const link = readFileSync("src/components/experience/reef-entry-link.tsx", "utf8");
+  const body = link.slice(link.indexOf("export async function ReefEntryLink"));
+  const conn = body.indexOf("await connection();");
+  const gate = body.indexOf("if (!reefExperienceEnabled()) return null;");
+  assert.ok(conn > 0 && gate > conn, "the link opts out of prerendering before it reads the flag");
+  assert.match(body, /href="\/experience\/reef"/);
+  // Entry points must not read the flag themselves: a static page would bake in the build's value.
+  for (const file of ["src/app/reef/page.tsx", "src/app/projects/[slug]/page.tsx"]) {
+    const src = readFileSync(file, "utf8");
+    assert.doesNotMatch(src, /reefExperienceEnabled/, `${file} reads the flag through ReefEntryLink only`);
+    assert.match(src, /<ReefEntryLink variant=/, `${file} renders the shared entry link`);
+  }
+  const project = readFileSync("src/app/projects/[slug]/page.tsx", "utf8");
+  assert.match(project, /project\.slug\.startsWith\("reef-"\) && <ReefEntryLink variant="project" \/>/, "only REEF projects link to the REEF experience");
+});

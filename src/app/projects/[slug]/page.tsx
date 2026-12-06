@@ -44,7 +44,7 @@ import { ProjectFloorExplorer } from "./floor-explorer";
 import { MapPin } from "lucide-react";
 import { FadeUp, LuxHeading } from "@/components/lux/motion";
 import { Container as LuxContainer, GhostButton, GoldButton } from "@/components/lux/primitives";
-import { reefExperienceEnabled } from "@/lib/experience/flag";
+import { ReefEntryLink } from "@/components/experience/reef-entry-link";
 import { auth } from "@/auth";
 
 // Only slugs from generateStaticParams resolve; anything else 404s at the routing
@@ -524,16 +524,7 @@ export default async function ProjectPage({
                   </ul>
                 </nav>
               )}
-              {reefExperienceEnabled() && project.slug.startsWith("reef-") && (
-                <div className="mt-[var(--s-6)] border-t border-rule pt-[var(--s-5)]">
-                  <Link href="/experience/reef" className="underline decoration-rule underline-offset-4 hover:text-ink">
-                    Open the REEF collection in 3D ↗
-                  </Link>
-                  <p className="mt-2 text-[13px] text-ink-muted">
-                    Owner preview with staged towers and an illustrative show residence — not a real unit.
-                  </p>
-                </div>
-              )}
+              {project.slug.startsWith("reef-") && <ReefEntryLink variant="project" />}
             </MotionReveal>
 
             {/* Availability / configurations */}

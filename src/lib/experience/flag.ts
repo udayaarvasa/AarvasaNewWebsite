@@ -1,8 +1,12 @@
 /**
- * The REEF 3D experience is not public. Development builds serve it at
- * /experience/reef; a production build serves it only when it was built with
- * AARVASA_REEF_EXPERIENCE=1 (for an owner-approved preview), and otherwise the
- * route is a real 404 (no static params, dynamicParams = false).
+ * The REEF 3D experience is not public. Development serves it at
+ * /experience/reef; production serves it only while the running task has
+ * AARVASA_REEF_EXPERIENCE=1, and otherwise the route is a 404.
+ *
+ * Read this at request time only: the experience page and every entry link
+ * (components/experience/reef-entry-link.tsx) call `connection()` first, so
+ * enabling or withdrawing the experience is a task-definition change, never a
+ * rebuild. A prerendered caller would freeze the value its build saw.
  */
 type Env = Readonly<Record<string, string | undefined>>;
 
