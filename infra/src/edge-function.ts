@@ -13,7 +13,11 @@ function jsonForSingleQuotedLiteral(value: unknown): string {
 }
 
 /** Renders the viewer-request function with the environment's origins and the media contract. */
-export function renderViewerRequestFunction(allowedOrigins: readonly string[]): string {
+export function renderViewerRequestFunction(
+  allowedOrigins: readonly string[],
+  signedQueryPathPrefixes: readonly string[] = [],
+  preserveGlbSignedQuery = false,
+): string {
   const { media, lib } = edgeExtensionAllowlist();
   const replacements: Record<string, string> = {
     __ALLOWED_ORIGINS_JSON__: jsonForSingleQuotedLiteral(allowedOrigins),
@@ -21,6 +25,8 @@ export function renderViewerRequestFunction(allowedOrigins: readonly string[]): 
     __LIB_KEY_PATTERN_JSON__: jsonForSingleQuotedLiteral(LIB_KEY_PATTERN.source),
     __MEDIA_EXTENSIONS_JSON__: jsonForSingleQuotedLiteral(media),
     __LIB_EXTENSIONS_JSON__: jsonForSingleQuotedLiteral(lib),
+    __SIGNED_QUERY_PATH_PREFIXES_JSON__: jsonForSingleQuotedLiteral(signedQueryPathPrefixes),
+    __PRESERVE_GLB_SIGNED_QUERY_JSON__: jsonForSingleQuotedLiteral(preserveGlbSignedQuery),
   };
 
   let code = readFileSync(TEMPLATE_PATH, "utf8");

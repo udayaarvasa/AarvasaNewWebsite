@@ -18,6 +18,8 @@ type Response = { statusCode: number; headers: Headers };
 const ORIGINS = ["http://localhost:3000", "https://dev.example.test"];
 const code = renderViewerRequestFunction(ORIGINS);
 const handler = runInNewContext(`${code}\nhandler;`, {}) as (event: { request: Request }) => Request | Response;
+const signedCode = renderViewerRequestFunction(ORIGINS, ["m/reefresidence/"], true);
+const signedHandler = runInNewContext(`${signedCode}\nhandler;`, {}) as (event: { request: Request }) => Request | Response;
 
 const MEDIA = "/m/cm1abcd2ef3gh4/3f9a1c2b7d4e8f60";
 
@@ -41,6 +43,16 @@ describe("viewer-request CloudFront Function", () => {
     assert.deepEqual(Object.keys(result.querystring), []);
     assert.deepEqual(Object.keys(result.cookies), [], "session cookies must never reach the cache key or S3");
     assert.equal(result.uri, `${MEDIA}/scene.glb`);
+  });
+
+  it("preserves signed URL query parameters only on protected media paths", () => {
+    const protectedResult = signedHandler({ request: request("GET", "/m/reefresidence/75a70e8e5507018f/residence-full.glb") });
+    assert.ok(!isResponse(protectedResult));
+    assert.deepEqual(Object.keys(protectedResult.querystring), ["v"]);
+    assert.deepEqual(Object.keys(protectedResult.cookies), []);
+    const publicResult = signedHandler({ request: request("GET", `${MEDIA}/poster.webp`) });
+    assert.ok(!isResponse(publicResult));
+    assert.deepEqual(Object.keys(publicResult.querystring), []);
   });
 
   it("forwards HEAD and range-style GETs for decoders and splat chunks", () => {

@@ -12,6 +12,7 @@ import {
   FunctionEventType,
   FunctionRuntime,
   Function as CloudFrontFunction,
+  KeyGroup,
   HeadersFrameOption,
   HeadersReferrerPolicy,
   HttpVersion,
@@ -48,6 +49,8 @@ export const MODEL_DELIVERY_PROD_STACK_ID = "AarvasaModelsProd-Delivery";
 
 /** The only browser origins that may read production models. Exact, never a wildcard. */
 export const PROD_MODEL_READ_ORIGINS = ["https://aarvasa.com", "https://www.aarvasa.com"] as const;
+export const PROTECTED_MODEL_PATH_PATTERNS = ["m/*.glb", "m/reefresidence/*"] as const;
+const PROTECTED_MODEL_PATH_PREFIXES = ["m/reefresidence/"] as const;
 
 /**
  * A temporary, exact, non-production review origin (a staging branch's own
@@ -68,6 +71,8 @@ export interface ModelDeliveryProdStackProps extends StackProps {
   readonly namePrefix: string;
   /** Extra exact origins for a staging review, e.g. an Amplify branch hostname. Empty by default. */
   readonly reviewReadOrigins?: readonly string[];
+  /** Existing CloudFront key group. Omit to leave the deployed template unchanged. */
+  readonly protectedModelTrustedKeyGroupId?: string;
 }
 
 export class ModelDeliveryProdStack extends Stack {
@@ -142,9 +147,14 @@ export class ModelDeliveryProdStack extends Stack {
       functionName: `${prefix}-viewer-request`,
       comment: "Path/extension allowlist, CORS preflight, strip query strings and cookies",
       runtime: FunctionRuntime.JS_2_0,
-      code: FunctionCode.fromInline(renderViewerRequestFunction(readOrigins)),
+      code: FunctionCode.fromInline(renderViewerRequestFunction(
+        readOrigins,
+        props.protectedModelTrustedKeyGroupId ? PROTECTED_MODEL_PATH_PREFIXES : [],
+        Boolean(props.protectedModelTrustedKeyGroupId),
+      )),
     });
 
+    const modelsOrigin = S3BucketOrigin.withBucketDefaults(this.bucket, { originId: "approved-models" });
     this.distribution = new Distribution(this, "ModelsDistribution", {
       comment: "Aarvasa approved public building models (production)",
       enabled: true,
@@ -154,7 +164,7 @@ export class ModelDeliveryProdStack extends Stack {
       priceClass: PriceClass.PRICE_CLASS_200,
       enableLogging: false,
       defaultBehavior: {
-        origin: S3BucketOrigin.withBucketDefaults(this.bucket, { originId: "approved-models" }),
+        origin: modelsOrigin,
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         allowedMethods: AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
         cachedMethods: CachedMethods.CACHE_GET_HEAD,
@@ -169,6 +179,22 @@ export class ModelDeliveryProdStack extends Stack {
         ...[500, 502, 503, 504].map((httpStatus) => ({ httpStatus, ttl: Duration.seconds(0) })),
       ],
     });
+
+    if (props.protectedModelTrustedKeyGroupId) {
+      const trustedKeyGroup = KeyGroup.fromKeyGroupId(this, "ProtectedModelTrustedKeyGroup", props.protectedModelTrustedKeyGroupId);
+      for (const pathPattern of PROTECTED_MODEL_PATH_PATTERNS) {
+        this.distribution.addBehavior(pathPattern, modelsOrigin, {
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+          cachedMethods: CachedMethods.CACHE_GET_HEAD,
+          cachePolicy,
+          responseHeadersPolicy,
+          compress: true,
+          trustedKeyGroups: [trustedKeyGroup],
+          functionAssociations: [{ function: viewerRequestFunction, eventType: FunctionEventType.VIEWER_REQUEST }],
+        });
+      }
+    }
 
     (this.distribution.node.defaultChild as CfnDistribution).addPropertyOverride(
       "DistributionConfig.Origins.0.OriginAccessControlId",
