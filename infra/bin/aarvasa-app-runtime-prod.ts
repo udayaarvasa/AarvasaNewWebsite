@@ -19,6 +19,7 @@ const ctx = (k: string): string => {
   if (!v) throw new Error(`Missing -c ${k}=…`);
   return v;
 };
+const optionalCtx = (k: string): string | undefined => app.node.tryGetContext(k) as string | undefined;
 
 const accountId = ctx("aarvasa:accountId");
 const detected = process.env.CDK_DEFAULT_ACCOUNT;
@@ -40,6 +41,10 @@ new AppRuntimeProdStack(app, APP_RUNTIME_PROD_STACK_ID, {
   cloudFrontPrefixListId: ctx("cloudFrontPrefixListId"),
   imageRepositoryName: "aarvasa-web",
   imageTag: ctx("imageTag"),
+  cloudFrontSignerSecretArn: optionalCtx("aarvasa:cloudFrontSignerSecretArn"),
+  cloudFrontPublicKeyId: optionalCtx("aarvasa:cloudFrontPublicKeyId"),
+  cloudFrontMediaOrigin: optionalCtx("aarvasa:cloudFrontMediaOrigin"),
+  reefExperienceEnabled: optionalCtx("aarvasa:reefExperienceEnabled") === "1",
 });
 
 Tags.of(app).add("Project", "aarvasa");

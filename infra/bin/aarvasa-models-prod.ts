@@ -36,6 +36,7 @@ const stack = new ModelDeliveryProdStack(app, MODEL_DELIVERY_PROD_STACK_ID, {
   terminationProtection: true,
   namePrefix: "aarvasa-models-prod",
   reviewReadOrigins,
+  protectedModelTrustedKeyGroupId: app.node.tryGetContext("aarvasa:protectedModelTrustedKeyGroupId") as string | undefined,
 });
 
 Tags.of(app).add("Project", "aarvasa");

@@ -89,6 +89,7 @@ export interface AppRuntimeProdStackProps extends StackProps {
   readonly cloudFrontSignerSecretArn?: string;
   readonly cloudFrontPublicKeyId?: string;
   readonly cloudFrontMediaOrigin?: string;
+  readonly reefExperienceEnabled?: boolean;
   /** Tasks to run. Two keeps the site up through a task replacement. */
   readonly desiredCount?: number;
 }
@@ -170,6 +171,7 @@ export class AppRuntimeProdStack extends Stack {
       environment: {
         NODE_ENV: "production",
         AUTH_TRUST_HOST: "true",
+        ...(props.reefExperienceEnabled ? { AARVASA_REEF_EXPERIENCE: "1" } : {}),
         ...(signerSecret ? {
           AARVASA_CLOUDFRONT_SIGNER_ENABLED: "1",
           AARVASA_CLOUDFRONT_PUBLIC_KEY_ID: props.cloudFrontPublicKeyId!,
