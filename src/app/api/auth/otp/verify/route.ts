@@ -4,9 +4,11 @@ import { prisma } from "@/lib/prisma"
 import { issueTokens } from "@/lib/mobile-auth"
 import { rememberRefreshToken } from "@/lib/mobile-refresh"
 import { getOtpChallenge, verifyOtpChallenge } from "@/lib/otp"
+import { authRateLimited, OTP_VERIFY_LIMIT } from "@/lib/rate-limit"
 
 export async function POST(request: Request) {
   try {
+    if (authRateLimited(request, "auth:otp:verify", OTP_VERIFY_LIMIT)) return NextResponse.json({ error: "Too many OTP attempts" }, { status: 429 })
     const body = await request.json()
     const challengeId = typeof body?.challengeId === "string" ? body.challengeId : ""
     const code = typeof body?.code === "string" ? body.code : ""

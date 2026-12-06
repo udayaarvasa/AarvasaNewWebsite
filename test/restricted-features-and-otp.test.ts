@@ -27,6 +27,8 @@ test("OTP is mock-only until a delivery provider is approved", async () => {
   assert.match(otp, /OTP_MAX_ATTEMPTS = 5/);
   assert.match(otp, /OTP_TTL_MS = 10 \* 60 \* 1000/);
   assert.match(otp, /\+91|\+971/);
+  assert.match(request, /OTP_REQUEST_LIMIT/);
+  assert.match(request, /otpDestinationRateLimited/);
 });
 
 test("mobile refresh credentials are persisted as hashed, one-time records", async () => {
