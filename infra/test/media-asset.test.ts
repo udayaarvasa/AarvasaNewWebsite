@@ -182,6 +182,11 @@ describe("MediaAsset migrations", () => {
       // public may see it are different questions.
       "20261003134653_media_visibility",
       "20261018120000_media_video",
+      "20261128152638_p0_push_chat_analytics",
+      "20261130090000_inquiry_general_enquiries",
+      "20261206090000_mobile_refresh_rotation",
+      "20261206093000_otp_challenges",
+      "20261206110000_chat_conversation_identity",
     ]);
     const init = sql("0_init");
     assert.match(init, /NEVER execute this against an existing database/);
