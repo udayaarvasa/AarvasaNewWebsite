@@ -25,7 +25,8 @@ RUN npx prisma generate && npx next build
 FROM node:24-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends ca-certificates openssl \
  && rm -rf /var/lib/apt/lists/* && useradd --system --uid 1001 nextjs
 COPY --from=build --chown=nextjs /app/.next/standalone ./
 COPY --from=build --chown=nextjs /app/.next/static ./.next/static
