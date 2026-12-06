@@ -168,6 +168,7 @@ model MobileRefreshToken {
   tokenHash     String    @unique
   userId        String
   expiresAt     DateTime
+  legacyTransitionExpiresAt DateTime?
   consumedAt    DateTime?
   revokedAt     DateTime?
   replacedByHash String?

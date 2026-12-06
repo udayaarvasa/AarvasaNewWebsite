@@ -33,6 +33,8 @@ export type MobileTokenClaims = {
   name: string | null
   role: string
   typ: TokenType
+  issuedAt: number
+  expiresAt: number
 }
 
 export type MobileUser = {
@@ -59,10 +61,11 @@ async function sign(user: MobileUser, typ: TokenType, maxAge: number) {
 }
 
 /** Issues the access + refresh pair returned to a native client on login. */
-export async function issueTokens(user: MobileUser) {
+export async function issueTokens(user: MobileUser, options: { refreshTokenMaxAge?: number } = {}) {
+  const refreshMaxAge = options.refreshTokenMaxAge ?? REFRESH_TOKEN_MAX_AGE
   const [accessToken, refreshToken] = await Promise.all([
     sign(user, "access", ACCESS_TOKEN_MAX_AGE),
-    sign(user, "refresh", REFRESH_TOKEN_MAX_AGE),
+    sign(user, "refresh", refreshMaxAge),
   ])
 
   return {
@@ -88,7 +91,8 @@ export async function verifyMobileToken(
       audience: AUDIENCE,
     })
 
-    if (payload.typ !== expected || typeof payload.sub !== "string") return null
+    if (payload.typ !== expected || typeof payload.sub !== "string" ||
+        typeof payload.iat !== "number" || typeof payload.exp !== "number") return null
 
     return {
       sub: payload.sub,
@@ -96,6 +100,8 @@ export async function verifyMobileToken(
       name: (payload.name as string) ?? null,
       role: (payload.role as string) ?? "USER",
       typ: expected,
+      issuedAt: payload.iat,
+      expiresAt: payload.exp,
     }
   } catch {
     return null

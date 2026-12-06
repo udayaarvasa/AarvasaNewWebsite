@@ -5,6 +5,7 @@ CREATE TABLE "MobileRefreshToken" (
   "tokenHash" TEXT NOT NULL,
   "userId" TEXT NOT NULL,
   "expiresAt" TIMESTAMP(3) NOT NULL,
+  "legacyTransitionExpiresAt" TIMESTAMP(3),
   "consumedAt" TIMESTAMP(3),
   "revokedAt" TIMESTAMP(3),
   "replacedByHash" TEXT,

@@ -20,6 +20,13 @@ const ctx = (k: string): string => {
   return v;
 };
 const optionalCtx = (k: string): string | undefined => app.node.tryGetContext(k) as string | undefined;
+const optionalEpochCtx = (k: string): number | undefined => {
+  const value = optionalCtx(k);
+  if (value === undefined) return undefined;
+  const epoch = Number(value);
+  if (!Number.isSafeInteger(epoch) || epoch <= 0) throw new Error(`Invalid epoch seconds in -c ${k}`);
+  return epoch;
+};
 
 const accountId = ctx("aarvasa:accountId");
 const detected = process.env.CDK_DEFAULT_ACCOUNT;
@@ -45,6 +52,9 @@ new AppRuntimeProdStack(app, APP_RUNTIME_PROD_STACK_ID, {
   cloudFrontPublicKeyId: optionalCtx("aarvasa:cloudFrontPublicKeyId"),
   cloudFrontMediaOrigin: optionalCtx("aarvasa:cloudFrontMediaOrigin"),
   reefExperienceEnabled: optionalCtx("aarvasa:reefExperienceEnabled") === "1",
+  mobileRefreshRotationEnabled: optionalCtx("aarvasa:mobileRefreshRotationEnabled") === "1",
+  mobileRefreshLegacyIatBefore: optionalEpochCtx("aarvasa:mobileRefreshLegacyIatBefore"),
+  mobileRefreshLegacyAcceptUntil: optionalEpochCtx("aarvasa:mobileRefreshLegacyAcceptUntil"),
 });
 
 Tags.of(app).add("Project", "aarvasa");

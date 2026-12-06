@@ -75,12 +75,19 @@ describe("private-database web runtime", () => {
       imageRepositoryName: "aarvasa-web", imageTag: "abc1234",
       cloudFrontSignerSecretArn: "arn:aws:secretsmanager:us-east-1:123456789012:secret:cloudfront-signing-key-abcd-123456",
       cloudFrontPublicKeyId: "K1234567890123", cloudFrontMediaOrigin: "https://models.example.cloudfront.net",
+      mobileRefreshRotationEnabled: true,
+      mobileRefreshLegacyIatBefore: 1_800_000_000,
+      mobileRefreshLegacyAcceptUntil: 1_801_209_600,
     });
     const signerTemplate = Template.fromStack(signerStack).toJSON() as { Resources: Record<string, Res> };
     const policies = Object.values(signerTemplate.Resources).filter((resource) => resource.Type === "AWS::IAM::Policy");
     const secretPolicy = policies.find((resource) => JSON.stringify(resource.Properties).includes("cloudfront-signing-key-abcd-123456"));
     assert.ok(secretPolicy, "configured signer adds a policy for its exact secret");
     assert.equal(JSON.stringify(secretPolicy.Properties).includes("Resource\":\"*"), false);
+    const signerWeb = Object.values(signerTemplate.Resources).find((resource) => resource.Type === "AWS::ECS::TaskDefinition")!;
+    const env = (signerWeb.Properties.ContainerDefinitions as Array<{ Environment: Array<{ Name: string; Value: string }> }>)[0].Environment;
+    assert.equal(env.find((entry) => entry.Name === "AARVASA_MOBILE_REFRESH_ROTATION_ENABLED")?.Value, "1");
+    assert.equal(env.find((entry) => entry.Name === "AARVASA_MOBILE_REFRESH_LEGACY_ACCEPT_UNTIL")?.Value, "1801209600");
   });
 
   it("runs two tasks with public IPs (no NAT gateway) and rolls back a failed deployment", () => {

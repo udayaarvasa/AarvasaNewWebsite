@@ -90,6 +90,11 @@ export interface AppRuntimeProdStackProps extends StackProps {
   readonly cloudFrontPublicKeyId?: string;
   readonly cloudFrontMediaOrigin?: string;
   readonly reefExperienceEnabled?: boolean;
+  /** Enable database-backed rotating refresh tokens only after the additive migration is deployed. */
+  readonly mobileRefreshRotationEnabled?: boolean;
+  /** Epoch-second cutoff and hard end of the one-time legacy-token grace window. */
+  readonly mobileRefreshLegacyIatBefore?: number;
+  readonly mobileRefreshLegacyAcceptUntil?: number;
   /** Tasks to run. Two keeps the site up through a task replacement. */
   readonly desiredCount?: number;
 }
@@ -112,6 +117,18 @@ export class AppRuntimeProdStack extends Stack {
     }
     if (props.cloudFrontSignerSecretArn && !/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:[A-Za-z0-9/_+=.@-]+$/.test(props.cloudFrontSignerSecretArn)) {
       throw new Error("CloudFront signer secret must be an exact Secrets Manager ARN.");
+    }
+    const hasRefreshWindow = props.mobileRefreshLegacyIatBefore !== undefined || props.mobileRefreshLegacyAcceptUntil !== undefined;
+    if (props.mobileRefreshRotationEnabled && (
+      !Number.isSafeInteger(props.mobileRefreshLegacyIatBefore) ||
+      !Number.isSafeInteger(props.mobileRefreshLegacyAcceptUntil) ||
+      props.mobileRefreshLegacyAcceptUntil! <= props.mobileRefreshLegacyIatBefore! ||
+      props.mobileRefreshLegacyAcceptUntil! - props.mobileRefreshLegacyIatBefore! > 14 * 24 * 60 * 60
+    )) {
+      throw new Error("Refresh-token rotation requires an epoch-second legacy window no longer than 14 days.");
+    }
+    if (!props.mobileRefreshRotationEnabled && hasRefreshWindow) {
+      throw new Error("Do not configure a legacy refresh window while rotation is disabled.");
     }
 
     const vpc = Vpc.fromVpcAttributes(this, "Vpc", {
@@ -172,6 +189,11 @@ export class AppRuntimeProdStack extends Stack {
         NODE_ENV: "production",
         AUTH_TRUST_HOST: "true",
         ...(props.reefExperienceEnabled ? { AARVASA_REEF_EXPERIENCE: "1" } : {}),
+        ...(props.mobileRefreshRotationEnabled ? {
+          AARVASA_MOBILE_REFRESH_ROTATION_ENABLED: "1",
+          AARVASA_MOBILE_REFRESH_LEGACY_IAT_BEFORE: String(props.mobileRefreshLegacyIatBefore),
+          AARVASA_MOBILE_REFRESH_LEGACY_ACCEPT_UNTIL: String(props.mobileRefreshLegacyAcceptUntil),
+        } : {}),
         ...(signerSecret ? {
           AARVASA_CLOUDFRONT_SIGNER_ENABLED: "1",
           AARVASA_CLOUDFRONT_PUBLIC_KEY_ID: props.cloudFrontPublicKeyId!,
