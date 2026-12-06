@@ -1,3 +1,12 @@
+/**
+ * Key prefixes the models CDN serves only with a CloudFront signature (the
+ * distribution's trusted-key-group behaviours). Everything else on that CDN,
+ * including every legacy `m/<id>/<hash>/scene.glb`, stays unsigned so installed
+ * mobile clients keep working; signing those would add a login requirement and
+ * a database lookup to every public model view for no protection.
+ */
+export const SIGNED_MEDIA_PREFIXES: readonly string[] = ["m/reefresidence/"];
+
 /** Resolve a protected published-media key through the authenticated signer. */
 export async function resolveProtectedMediaUrl(
   rawUrl: string,
@@ -8,7 +17,7 @@ export async function resolveProtectedMediaUrl(
   let asset: URL;
   try { asset = new URL(rawUrl, "https://aarvasa.invalid"); } catch { return rawUrl; }
   const path = asset.pathname.replace(/^\/+/, "");
-  if (!path.startsWith("m/")) return rawUrl;
+  if (!SIGNED_MEDIA_PREFIXES.some((prefix) => path.startsWith(prefix))) return rawUrl;
   const response = await (options.fetcher ?? fetch)("/api/media/signed-url", {
     method: "POST",
     credentials: "same-origin",

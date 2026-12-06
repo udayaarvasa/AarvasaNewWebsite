@@ -12,17 +12,20 @@ import {
 } from "@/lib/experience/reef-scene";
 import { ReefExperienceClient } from "@/components/experience/reef-experience-client";
 import { auth } from "@/auth";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 
 /**
  * /experience/reef — the REEF collection in 3D: towers at night, floor picking,
  * a flight into a level and a walkable, labelled illustrative show residence.
  *
- * Not public. Like /labs, production exclusion happens at the routing layer: no
- * params are generated unless the build opted in (lib/experience/flag.ts), and
- * dynamicParams = false turns everything else into a real 404.
+ * Not public. The only collection is "reef" (dynamicParams = false makes every
+ * other path a real 404), and the page itself is gated at request time:
+ * production serves it only while the task runs with AARVASA_REEF_EXPERIENCE=1
+ * (lib/experience/flag.ts), so enabling or withdrawing it is a task-definition
+ * change, not a rebuild. Signed-out visitors are sent to sign in first.
  */
-const COLLECTIONS = reefExperienceEnabled() ? ["reef"] : [];
+const COLLECTIONS = ["reef"];
 
 export const dynamicParams = false;
 
@@ -36,7 +39,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default async function ReefExperiencePage() {
+export default async function ReefExperiencePage({ params }: { params: Promise<{ collection: string }> }) {
+  // Render per request so the flag is read from the running task, not the build.
+  await connection();
+  // A request-time render does not enforce dynamicParams, so check the slug here.
+  const { collection } = await params;
+  if (!COLLECTIONS.includes(collection)) notFound();
+  if (!reefExperienceEnabled()) notFound();
   const session = await auth();
   if (!session?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent("/experience/reef")}`);
   const towers = reefTowers();

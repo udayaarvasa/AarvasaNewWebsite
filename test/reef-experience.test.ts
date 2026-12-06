@@ -235,3 +235,16 @@ test("walkmap: findPath routes round obstacles, every leg in clear sight", () =>
   assert.deepEqual(route!.at(-1), { x: 1.5, z: 5.5 });
   assert.equal(w.findPath(1.5, 1.5, 0.5, 0.5), null, "goal is blocked");
 });
+
+test("gate: the REEF page reads its flag per request, so a task-definition change enables or withdraws it", () => {
+  const page = readFileSync("src/app/experience/[collection]/page.tsx", "utf8");
+  assert.match(page, /const COLLECTIONS = \["reef"\];/, "the route exists in every build");
+  assert.match(page, /export const dynamicParams = false;/, "other collections stay a real 404");
+  const body = page.slice(page.indexOf("export default async function"));
+  const gate = body.indexOf("if (!reefExperienceEnabled()) notFound();");
+  assert.ok(gate > 0, "the page 404s while the flag is off");
+  const slug = body.indexOf("if (!COLLECTIONS.includes(collection)) notFound();");
+  assert.ok(slug > 0 && slug < gate, "an unknown collection is a 404 even with the flag on");
+  assert.ok(body.indexOf("await connection();") < gate, "rendered per request before the flag is read");
+  assert.ok(gate < body.indexOf("await auth()"), "a disabled experience is a 404, not a sign-in prompt");
+});

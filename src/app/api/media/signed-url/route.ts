@@ -5,6 +5,7 @@ import { authRateLimited } from "@/lib/rate-limit";
 import { createProtectedMediaUrl, protectedMediaKey } from "@/lib/media/cloudfront-signed-url";
 import { PROTECTED_MEDIA_KEYS } from "@/lib/media/cloudfront-signed-url";
 import { prisma } from "@/lib/prisma";
+import { isSameOriginRequest } from "@/lib/http/same-origin";
 import { MEDIA_KEY_PATTERN } from "../../../../../shared/media-contract.ts";
 
 const NO_STORE = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
@@ -22,10 +23,7 @@ export async function POST(req: Request) {
 
   const bearer = bearerFromRequest(req);
   if (!bearer) {
-    const origin = req.headers.get("origin");
-    let requestOrigin = "";
-    try { requestOrigin = new URL(req.url).origin; } catch { /* invalid request URL */ }
-    if (!origin || origin !== requestOrigin) {
+    if (!isSameOriginRequest(req)) {
       return NextResponse.json({ error: "Request origin is not allowed" }, { status: 403, headers: NO_STORE });
     }
   }
