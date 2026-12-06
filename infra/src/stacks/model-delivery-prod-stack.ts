@@ -49,7 +49,9 @@ export const MODEL_DELIVERY_PROD_STACK_ID = "AarvasaModelsProd-Delivery";
 
 /** The only browser origins that may read production models. Exact, never a wildcard. */
 export const PROD_MODEL_READ_ORIGINS = ["https://aarvasa.com", "https://www.aarvasa.com"] as const;
-export const PROTECTED_MODEL_PATH_PATTERNS = ["m/*.glb", "m/reefresidence/*"] as const;
+// Stage A protects the REEF residence namespace only. Legacy project-model paths
+// remain readable until compatible native clients have been rolled out.
+export const PROTECTED_MODEL_PATH_PATTERNS = ["m/reefresidence/*"] as const;
 const PROTECTED_MODEL_PATH_PREFIXES = ["m/reefresidence/"] as const;
 
 /**

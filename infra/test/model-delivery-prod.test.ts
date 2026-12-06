@@ -81,7 +81,7 @@ describe("staging review origins on production model delivery", () => {
   };
   const props = (tpl: ReturnType<typeof synth>, type: string) => Object.values(tpl.Resources).filter((r) => r.Type === type).map((r) => r.Properties);
 
-  it("requires signatures on GLB and REEF residence manifest behaviors", () => {
+  it("requires signatures only on REEF residence paths during the legacy-client transition", () => {
     const a = new App();
     const s = new ModelDeliveryProdStack(a, "ModelsProdProtected", {
       env: { account: "123456789012", region: "ap-south-1" },
@@ -93,6 +93,7 @@ describe("staging review origins on production model delivery", () => {
     const config = distribution.DistributionConfig as { CacheBehaviors: Array<Record<string, unknown>> };
     assert.equal(config.CacheBehaviors.length, PROTECTED_MODEL_PATH_PATTERNS.length);
     assert.deepEqual(config.CacheBehaviors.map((item) => item.PathPattern), [...PROTECTED_MODEL_PATH_PATTERNS]);
+    assert.deepEqual([...PROTECTED_MODEL_PATH_PATTERNS], ["m/reefresidence/*"]);
     for (const behavior of config.CacheBehaviors) {
       assert.deepEqual(behavior.TrustedKeyGroups, ["K1234567890123"]);
     }
