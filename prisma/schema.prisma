@@ -156,9 +156,41 @@ model User {
   developerConversations ChatConversation[]      @relation("DeveloperConversations")
   chatMessages           ChatMessage[]
   analyticsEvents        AnalyticsEvent[]
+  mobileRefreshTokens    MobileRefreshToken[]
+  otpChallenges          OtpChallenge[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model MobileRefreshToken {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  userId        String
+  expiresAt     DateTime
+  consumedAt    DateTime?
+  revokedAt     DateTime?
+  replacedByHash String?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model OtpChallenge {
+  id          String    @id @default(cuid())
+  channel     String
+  purpose     String
+  destination String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  userId      String?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([destination, purpose, expiresAt])
 }
 
 model Account {

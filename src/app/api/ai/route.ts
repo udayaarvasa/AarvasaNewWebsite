@@ -8,11 +8,13 @@ import { parseQuery } from "@/lib/ai/query-parser";
 import { isRateLimited, AI_ENDPOINT_LIMIT } from "@/lib/ai/rate-limiter";
 import { publishedProjects } from "@/lib/projects";
 import { apiCache } from "@/lib/ai/cache";
+import { getAuthUser } from "@/lib/auth-context";
 
 /**
  * GET /api/ai — Returns AI system status and provider health.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  if (!(await getAuthUser(request))) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   const providers = getProviderStatus();
   const cacheStats = apiCache.stats();
 
@@ -51,6 +53,9 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!(await getAuthUser(request))) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
   if (isRateLimited("ai-api:global", AI_ENDPOINT_LIMIT)) {
     return NextResponse.json(
       { error: "Rate limited. Please try again shortly." },

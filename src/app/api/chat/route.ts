@@ -4,6 +4,7 @@ import { z } from "zod";
 import { processAdvisorQuery } from "@/lib/ai";
 import type { ChatMessage } from "@/lib/ai/types";
 import { isRateLimited, AI_ENDPOINT_LIMIT, CHAT_GLOBAL_LIMIT } from "@/lib/ai/rate-limiter";
+import { getAuthUser } from "@/lib/auth-context";
 
 /**
  * Bounds on what a single caller may send.
@@ -65,6 +66,9 @@ const tooMany = () =>
   );
 
 export async function POST(request: Request) {
+  if (!(await getAuthUser(request))) {
+    return new Response(JSON.stringify({ error: "Authentication required" }), { status: 401, headers: { "Content-Type": "application/json" } });
+  }
   // Per-client first, so one caller cannot exhaust everyone else's allowance.
   if (isRateLimited(clientKey(request), AI_ENDPOINT_LIMIT)) return tooMany();
   // Then the platform-wide ceiling, which bounds total spend with the provider.

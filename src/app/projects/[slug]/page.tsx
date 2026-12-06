@@ -45,6 +45,7 @@ import { MapPin } from "lucide-react";
 import { FadeUp, LuxHeading } from "@/components/lux/motion";
 import { Container as LuxContainer, GhostButton, GoldButton } from "@/components/lux/primitives";
 import { reefExperienceEnabled } from "@/lib/experience/flag";
+import { auth } from "@/auth";
 
 // Only slugs from generateStaticParams resolve; anything else 404s at the routing
 // layer. Without this, unpublished projects were served as soft-404s: HTTP 200,
@@ -123,10 +124,11 @@ export default async function ProjectPage({
   const heroOriginNote =
     heroImage?.origin === "render" ? "Developer render" : heroImage?.origin === "area" ? "Bhopal city context — not the project site" : null;
   const isPlots = project.kind === "plots";
+  const signedIn = Boolean((await auth())?.user?.id);
   /* All three come from the database where the project has published media, so
      a model a creator published through the studio appears here rather than only
      the hand-authored pilot asset. */
-  const [viewer, tour, splat, explore, films] = await Promise.all([
+  const [viewer, tour, splat, explore, films] = signedIn ? await Promise.all([
     loadProjectModel(project),
     loadProjectTour(project),
     loadProjectSplat(project),
@@ -137,7 +139,7 @@ export default async function ProjectPage({
        they have been through upload, worker, review and release — there is no
        local file for this to fall back to, by design. */
     loadImmersiveTour(project),
-  ]);
+  ]) : [null, null, null, null, null];
   const hasImmersive = Boolean(viewer || tour || splat);
   const hasFilms = Boolean(films && films.length > 0);
 

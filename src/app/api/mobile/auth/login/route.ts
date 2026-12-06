@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { authRateLimited, AUTH_LOGIN_LIMIT } from "@/lib/rate-limit"
 import { issueTokens } from "@/lib/mobile-auth"
 import { mobileLoginSchema } from "@/lib/validations/auth"
+import { rememberRefreshToken } from "@/lib/mobile-refresh"
 
 // POST /api/mobile/auth/login — exchange credentials for a token pair
 export async function POST(req: Request) {
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       name: user.name,
       role: user.role,
     })
+    await rememberRefreshToken(user.id, tokens.refreshToken)
 
     return NextResponse.json({
       success: true,

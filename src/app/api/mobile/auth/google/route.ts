@@ -5,6 +5,7 @@ import { issueTokens } from "@/lib/mobile-auth"
 import { verifyGoogleIdToken } from "@/lib/google-token"
 import { claimLegacyPasswordAccount } from "@/lib/claim-legacy-account"
 import { mobileGoogleSchema } from "@/lib/validations/auth"
+import { rememberRefreshToken } from "@/lib/mobile-refresh"
 
 // POST /api/mobile/auth/google — sign in with a Google ID token
 //
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
       name: user.name,
       role: user.role,
     })
+    await rememberRefreshToken(user.id, tokens.refreshToken)
 
     return NextResponse.json({
       success: true,

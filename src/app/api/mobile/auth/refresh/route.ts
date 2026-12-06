@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { authRateLimited, AUTH_REFRESH_LIMIT } from "@/lib/rate-limit"
 import { issueTokens, verifyMobileToken } from "@/lib/mobile-auth"
+import { consumeRefreshToken, linkReplacement, rememberRefreshToken } from "@/lib/mobile-refresh"
 import { mobileRefreshSchema } from "@/lib/validations/auth"
 
 // POST /api/mobile/auth/refresh — trade a refresh token for a fresh pair
@@ -31,6 +32,11 @@ export async function POST(req: Request) {
       )
     }
 
+    const stored = await consumeRefreshToken(parsed.data.refreshToken)
+    if (!stored || stored.userId !== claims.sub) {
+      return NextResponse.json({ success: false, error: "Invalid or expired refresh token" }, { status: 401 })
+    }
+
     // Re-read the user rather than trusting the claims: this is the point where
     // a deleted account or a changed role takes effect on a long-lived session.
     const user = await prisma.user.findUnique({ where: { id: claims.sub } })
@@ -47,6 +53,8 @@ export async function POST(req: Request) {
       name: user.name,
       role: user.role,
     })
+    await rememberRefreshToken(user.id, tokens.refreshToken)
+    await linkReplacement(parsed.data.refreshToken, tokens.refreshToken)
 
     return NextResponse.json({
       success: true,

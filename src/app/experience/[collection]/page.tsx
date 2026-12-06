@@ -11,6 +11,8 @@ import {
   reefTowers,
 } from "@/lib/experience/reef-scene";
 import { ReefExperienceClient } from "@/components/experience/reef-experience-client";
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
 
 /**
  * /experience/reef — the REEF collection in 3D: towers at night, floor picking,
@@ -34,7 +36,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-export default function ReefExperiencePage() {
+export default async function ReefExperiencePage() {
+  const session = await auth();
+  if (!session?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent("/experience/reef")}`);
   const towers = reefTowers();
   const amenities = Object.fromEntries(REEF_REFERENCES.map((r) => [r.slug, r.amenities]));
   const base = residenceBase();

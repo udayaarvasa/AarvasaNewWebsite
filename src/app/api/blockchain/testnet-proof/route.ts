@@ -1,10 +1,12 @@
 import { readTestnetProof, type TestnetProof } from "@/lib/testnet-proof";
+import { getAuthUser } from "@/lib/auth-context";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 let cached: {at:number;proof:TestnetProof} | null = null;
 let pending: Promise<TestnetProof> | null = null;
-export async function GET() {
+export async function GET(request: Request) {
+  if (!(await getAuthUser(request))) return Response.json({ error: "Authentication required" }, { status: 401 });
   try {
     if (!cached || Date.now()-cached.at > 30_000) {
       pending ??= readTestnetProof();
