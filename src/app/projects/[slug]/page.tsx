@@ -114,6 +114,8 @@ export default async function ProjectPage({
   const price = headlinePrice(project);
   const brochure = projectBrochure(project.slug);
   const sourceLinks = project.sourceLinks ?? [];
+  const floorPlans = project.floorPlans ?? [];
+  const developerFilms = project.projectFilms ?? [];
   /* A curated library wins over the flat `images` list: it carries a 16:9 crop
      made for this slot and states how the frame was produced. */
   const heroImage = project.imagery?.hero ?? null;
@@ -185,7 +187,8 @@ export default async function ProjectPage({
     ...(splat ? ["Scan"] : []),
     ...(floors ? ["Floors"] : []),
     ...(hasArea ? ["Area"] : []),
-    ...(project.planImages.length > 0 ? ["Plan"] : []),
+    ...(project.planImages.length > 0 || floorPlans.length > 0 ? ["Plan"] : []),
+    ...(developerFilms.length > 0 ? ["Film"] : []),
   ];
 
   /* The developer's filed layout drawing keeps its own captioned section below,
@@ -239,6 +242,8 @@ export default async function ProjectPage({
     project.usps.length > 0 ? "highlights" : null,
     project.nearby.length > 0 ? "location" : null,
     project.planImages.length > 0 ? "plan" : null,
+    floorPlans.length > 0 ? "floor-plans" : null,
+    developerFilms.length > 0 ? "films" : null,
     brochure || sourceLinks.length > 0 ? "brochure" : null,
     galleryItems.length > 0 ? "gallery" : null,
   ].filter((k): k is string => k !== null);
@@ -318,6 +323,7 @@ export default async function ProjectPage({
               <GoldButton href={enquireHref}>Enquire about {project.name}</GoldButton>
               {viewer && mapModel?.coordinates && hasArea && <GhostButton href="#project-explore">Explore in 3D</GhostButton>}
               {brochure && <GhostButton href="#brochure">View brochure</GhostButton>}
+              {developerFilms.length > 0 && <GhostButton href="#project-films">Watch the films</GhostButton>}
               {!brochure && sourceLinks.length > 0 && <GhostButton href="#brochure">Brochure and floor plans</GhostButton>}
               <GhostButton href="/listings">All properties</GhostButton>
             </FadeUp>
@@ -701,6 +707,53 @@ export default async function ProjectPage({
                   </div>
                 </section>
               </MotionReveal>
+            )}
+
+            {/* Apartment floor plans — developer drawings, at their own aspect ratio */}
+            {floorPlans.length > 0 && (
+              <section id="floor-plans" className="mt-[var(--s-14)] scroll-mt-[calc(var(--nav-h)+32px)]">
+                {indexOf("floor-plans")}
+                <SectionHead label="Plans" title="Floor plans" note="Developer drawings. Select a plan to open it at full size." />
+                <div className="-mt-[var(--s-4)] grid gap-[var(--s-4)] sm:grid-cols-2">
+                  {floorPlans.map(({ src, label, width, height }) => (
+                    <a key={src} href={src} target="_blank" rel="noreferrer" className="block border border-rule bg-white hover:border-rule-firm">
+                      <Image src={src} alt={`${project.name} floor plan: ${label}`} width={width} height={height} sizes="(min-width: 640px) 50vw, 100vw" className="h-auto w-full" />
+                      <span className="block bg-paper-raised px-4 py-3 text-sm font-medium text-ink">{label}</span>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Developer films — played only on request, never autoplayed */}
+            {developerFilms.length > 0 && (
+              <section id="project-films" className="mt-[var(--s-14)] scroll-mt-[calc(var(--nav-h)+32px)]">
+                {indexOf("films")}
+                <SectionHead label="Film" title={`Watch ${project.name}`} note="Developer renderings of the proposed design, not footage of a finished building." />
+                <div className="-mt-[var(--s-4)] grid gap-5 sm:grid-cols-[2fr_1fr] sm:items-start">
+                  {developerFilms.map(({ title, description, src, poster, width, height }) => (
+                    <figure key={src} className="overflow-hidden border border-rule bg-paper-raised">
+                      <video
+                        aria-label={title}
+                        src={src}
+                        poster={poster}
+                        width={width}
+                        height={height}
+                        controls
+                        playsInline
+                        preload="none"
+                        className="h-auto max-h-[540px] w-full bg-black object-contain"
+                      >
+                        <a href={src}>Open the film</a>
+                      </video>
+                      <figcaption className="px-4 py-3">
+                        <p className="text-sm font-semibold text-ink">{title}</p>
+                        <p className="mt-1 text-xs leading-relaxed text-ink-muted">{description}</p>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </section>
             )}
 
             <div className="mt-[var(--s-14)] max-w-[420px]">
