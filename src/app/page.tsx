@@ -11,6 +11,7 @@ import {
   PlacesMarquee,
 } from "@/components/lux/home";
 import { jsonLdScript, siteJsonLd } from "@/lib/project-structured-data";
+import { FunnelBeacon } from "@/components/analytics/funnel-beacon";
 
 export const metadata = {
   title: "Aarvasa | Luxury real estate, examined properly",
@@ -32,6 +33,7 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd()) }} />
+      <FunnelBeacon name="landing_visit" props={{ surface: "home" }} />
       <LuxHero />
       <PlacesMarquee />
       <FeaturedShowcase />

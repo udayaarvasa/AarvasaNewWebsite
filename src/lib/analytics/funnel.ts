@@ -48,6 +48,13 @@ const ENUMS: Partial<Record<keyof FunnelEventProps, readonly string[]>> = {
 };
 const ID_KEYS = ["project", "city", "category", "step"] as const;
 
+/** A free-form label (a city, a type) as an allow-listable id, or undefined. */
+export function analyticsId(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  const id = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  return SAFE_ID.test(id) ? id : undefined;
+}
+
 const recentEvents = new Map<string, number>();
 
 export function resetFunnelDedupeForTest(): void {

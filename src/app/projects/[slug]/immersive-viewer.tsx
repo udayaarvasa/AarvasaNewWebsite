@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { trackViewerEvent } from "@/lib/viewer/analytics";
+import { trackFunnelEvent } from "@/lib/analytics/funnel";
 import { IMMERSIVE_MODE_LABELS, immersiveModes, type ImmersiveMode } from "@/lib/viewer/immersive-modes";
 import type { ProjectViewerConfig } from "@/lib/viewer/project-media";
 import type { ProjectSplatConfig } from "@/lib/viewer/project-splat";
@@ -52,7 +53,12 @@ export function ImmersiveExperience({
   const lastStatus = useRef<ViewerStatus>("idle");
   const report = useCallback(
     (forMode: Mode, status: ViewerStatus) => {
-      if (lastStatus.current === "idle" && status !== "idle") trackViewerEvent("viewer_opened", { project: analyticsId, mode: forMode });
+      if (lastStatus.current === "idle" && status !== "idle") {
+        trackViewerEvent("viewer_opened", { project: analyticsId, mode: forMode });
+        /* The viewer's own events stay in the browser; this one is persisted
+           so the 3D-engagement KPI has a server-side count. */
+        trackFunnelEvent("viewer_opened", { surface: "project", project: analyticsId });
+      }
       if (status === "unsupported") trackViewerEvent("viewer_error", { project: analyticsId, mode: forMode, errorKind: "unsupported" });
       if (status === "context-lost") trackViewerEvent("viewer_error", { project: analyticsId, mode: forMode, errorKind: "context-lost" });
       lastStatus.current = status;

@@ -45,6 +45,8 @@ import { MapPin } from "lucide-react";
 import { FadeUp, LuxHeading } from "@/components/lux/motion";
 import { Container as LuxContainer, GhostButton, GoldButton } from "@/components/lux/primitives";
 import { ReefEntryLink } from "@/components/experience/reef-entry-link";
+import { FunnelBeacon } from "@/components/analytics/funnel-beacon";
+import { analyticsId } from "@/lib/analytics/funnel";
 import { auth } from "@/auth";
 
 // Only slugs from generateStaticParams resolve; anything else 404s at the routing
@@ -262,6 +264,10 @@ export default async function ProjectPage({
   return (
     <div className="pb-[var(--s-24)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(projectJsonLd(project)) }} />
+      <FunnelBeacon
+        name="property_detail_view"
+        props={{ surface: "project", project: project.slug, city: analyticsId(project.city), category: project.kind }}
+      />
       {/* ── DISCOVER ──────────────────────────────────────────────────────
           Cinematic hero. Photography where it exists, otherwise a typographic
           panel — never a stock photo standing in for the real site. */}

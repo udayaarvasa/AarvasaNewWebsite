@@ -86,7 +86,7 @@ function buildQueryContext(params: QueryParameters): string {
   }
   /* Return or yield questions are flagged, not served: the advisor explains
      that Aarvasa publishes no such figures and answers from the filings. */
-  if (params.minRoi || params.rentalYieldIntent || params.riskPreference) {
+  if (params.minRoi || params.returnsIntent || params.rentalYieldIntent || params.riskPreference) {
     parts.push(
       "The user asked about returns, yield or risk. Aarvasa publishes no such figures: say so in one sentence, then give the filed facts that are relevant.",
     );

@@ -13,6 +13,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { trackFunnelEvent } from "@/lib/analytics/funnel";
 import { Card } from "@/components/ui/card";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -296,6 +297,12 @@ export function ChatInterface({ initialPrompt }: { initialPrompt?: string }) {
             };
           }
           return updated;
+        });
+        /* A completed advisor turn: its ordinal only. The question and the
+           answer stay out of analytics. */
+        trackFunnelEvent("ai_advisor_interaction", {
+          surface: "advisor",
+          count: messages.filter((m) => m.role === "user").length + 1,
         });
       } catch (error) {
         if ((error as Error).name === "AbortError") return;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { filterEventsByRange, readFunnelEvents, summarizeTraction, TRACTION_KPI_DEFINITIONS } from "@/lib/analytics/store";
 import { getAuthUser } from "@/lib/auth-context";
 import { prisma } from "@/lib/prisma";
+import { testEmailWhere } from "@/lib/analytics/test-data";
 
 export const dynamic = "force-dynamic";
 
@@ -27,15 +28,49 @@ export async function GET(req: Request) {
   });
   const summary = summarizeTraction(events);
 
-  let dbMetrics: { registeredUsers: number; totalInquiries: number; persistedEvents: number } | null = null;
+  /* Real traction comes from PostgreSQL, not the in-memory buffer above, which
+     is per container and empties on every deploy. Accounts and enquiries on
+     reserved test domains are counted apart so QA never reads as traction. */
+  let dbMetrics: {
+    registeredUsers: number;
+    testAccounts: number;
+    totalInquiries: number;
+    testInquiries: number;
+    persistedEvents: number;
+    testAccountEvents: number;
+    productionEventsByName: Record<string, number>;
+  } | null = null;
   if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("127.0.0.1:1")) {
     try {
-      const [registeredUsers, totalInquiries, persistedEvents] = await Promise.all([
-        prisma.user.count(),
-        prisma.inquiry.count(),
-        prisma.analyticsEvent.count(),
-      ]);
-      dbMetrics = { registeredUsers, totalInquiries, persistedEvents };
+      const createdAt = {
+        ...(fromMs !== undefined && Number.isFinite(fromMs) ? { gte: new Date(fromMs) } : {}),
+        ...(toMs !== undefined && Number.isFinite(toMs) ? { lte: new Date(toMs) } : {}),
+      };
+      const testUser = testEmailWhere();
+      const inRange = { createdAt };
+      const [registeredUsers, testAccounts, totalInquiries, testInquiries, persistedEvents, testAccountEvents, grouped] =
+        await Promise.all([
+          prisma.user.count(),
+          prisma.user.count({ where: testUser }),
+          prisma.inquiry.count(),
+          prisma.inquiry.count({ where: testUser }),
+          prisma.analyticsEvent.count({ where: inRange }),
+          prisma.analyticsEvent.count({ where: { ...inRange, user: { is: testUser } } }),
+          prisma.analyticsEvent.groupBy({
+            by: ["name"],
+            where: { ...inRange, NOT: { user: { is: testUser } } },
+            _count: { _all: true },
+          }),
+        ]);
+      dbMetrics = {
+        registeredUsers: registeredUsers - testAccounts,
+        testAccounts,
+        totalInquiries: totalInquiries - testInquiries,
+        testInquiries,
+        persistedEvents: persistedEvents - testAccountEvents,
+        testAccountEvents,
+        productionEventsByName: Object.fromEntries(grouped.map((g: { name: string; _count: { _all: number } }) => [g.name, g._count._all])),
+      };
     } catch {
       dbMetrics = null;
     }
@@ -44,6 +79,9 @@ export async function GET(req: Request) {
   return NextResponse.json({
     success: true,
     summary,
+    /* `summary` is this container's buffer since its last start; `dbMetrics`
+       is the authoritative figure, with test accounts counted apart. */
+    dataSources: { summary: "in-memory buffer (this container only)", dbMetrics: "PostgreSQL, test accounts excluded" },
     dbMetrics,
     kpis: TRACTION_KPI_DEFINITIONS,
   });
