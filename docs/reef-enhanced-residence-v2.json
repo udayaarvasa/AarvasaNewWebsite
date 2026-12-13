@@ -1,0 +1,47 @@
+{
+  "id": "reef-enhanced-residence-v2",
+  "status": "local-staging-only",
+  "label": "Illustrative premium show residence — not a real REEF unit",
+  "source": {
+    "profile": "enhanced",
+    "blender": "5.2.4 LTS",
+    "scene": "tools/sample-flat/build_scene.py",
+    "walkable_export": "tools/sample-flat/export_walkable.py",
+    "build_command": "Blender --background --factory-startup --python tools/sample-flat/build_scene.py -- --scene media-pilot/.staging/sample-flat/scene.json --assets ../../research/interior-assets --out media-pilot/.staging/sample-flat-enhanced --quality preview --only glb --profile enhanced",
+    "export_command": "Blender --background --factory-startup --python tools/sample-flat/export_walkable.py -- --blend media-pilot/.staging/sample-flat-enhanced/sample-flat.blend --out media-pilot/.staging/sample-flat-enhanced/variants --variant full --profile enhanced --bake-size 2048 --samples 128 --fill 18 --key 0.65"
+  },
+  "assets": {
+    "full": {
+      "path": "public/media/experience/residence-enhanced-v2/residence-full.glb",
+      "bytes": 9018652,
+      "sha256": "2b555e473a4dd439c3948b6133e51fb552cb0c78aa53ee240f79d4d4d4c7f4ac",
+      "lightmap": "2048px / 128 samples"
+    },
+    "lite": {
+      "path": "public/media/experience/residence-enhanced-v2/residence-lite.glb",
+      "bytes": 4934544,
+      "sha256": "4ed4effbddb9dcabedf4fbb1178fc94e8c7466f4e9ab05425f88bcda0127f007",
+      "lightmap": "1024px / 64 samples"
+    },
+    "manifest": {
+      "path": "public/media/experience/residence-enhanced-v2/residence.json",
+      "bytes": 14174,
+      "sha256": "49f2c807006108e3dac3226a8de249d277705b7c26db4eaa2e56e3d4131611a2"
+    }
+  },
+  "provenance": {
+    "geometry": "Original procedural geometry with enhanced sofa welt/tuft details, bed runner seams, curtain rods and finials, sectional welt strips and vanity toe-kicks.",
+    "materials": "Original procedural PBR texture generation for weave, linen, wool, veneer, quartz, plaster, brushed metal, leather and marble.",
+    "third_party": "Existing research/interior-assets/ASSETS.json; Poly Haven assets are recorded as CC0 in research/interior-assets/LICENCE.md.",
+    "architectural_data": "Illustrative show residence; no developer plan, unit identifier or verified dimensions are represented."
+  },
+  "delivery": {
+    "local_origin": "/media/experience/residence-enhanced-v2",
+    "production_upload": "Not uploaded. Use the existing Aarvasa media infrastructure only after release authorization.",
+    "cache": "When approved, publish under an immutable content-hash or versioned path with long-lived immutable caching; retain the prior version for rollback.",
+    "content_types": {
+      "glb": "model/gltf-binary",
+      "json": "application/json"
+    }
+  }
+}

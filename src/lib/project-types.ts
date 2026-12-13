@@ -202,6 +202,17 @@ export type Project = {
   /** Layout/site plan — rendered separately from photography so the two are never conflated. */
   planImages: string[];
   planLabels: string[];
+  /** Floor plans for apartment levels, with their original aspect ratios. */
+  floorPlans?: readonly { src: string; label: string; width: number; height: number }[];
+  /** Individually playable developer films. Never autoplayed. */
+  projectFilms?: readonly {
+    title: string;
+    description: string;
+    src: string;
+    poster: string;
+    width: number;
+    height: number;
+  }[];
   /** Public project resources hosted by their original publisher. */
   sourceLinks?: readonly { label: string; href: string }[];
   paymentPlans: ProjectPaymentPlan[];

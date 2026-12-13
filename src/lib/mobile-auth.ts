@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose"
+import { randomUUID } from "node:crypto"
 
 /**
  * Token auth for native clients (iOS/Android).
@@ -33,6 +34,8 @@ export type MobileTokenClaims = {
   name: string | null
   role: string
   typ: TokenType
+  issuedAt: number
+  expiresAt: number
 }
 
 export type MobileUser = {
@@ -54,15 +57,19 @@ async function sign(user: MobileUser, typ: TokenType, maxAge: number) {
     .setIssuer(ISSUER)
     .setAudience(AUDIENCE)
     .setIssuedAt()
+    // Unique per token: refresh rotation stores tokens by hash, and without a
+    // jti two tokens for one user in the same second would be byte-identical.
+    .setJti(randomUUID())
     .setExpirationTime(Math.floor(Date.now() / 1000) + maxAge)
     .sign(getSecret())
 }
 
 /** Issues the access + refresh pair returned to a native client on login. */
-export async function issueTokens(user: MobileUser) {
+export async function issueTokens(user: MobileUser, options: { refreshTokenMaxAge?: number } = {}) {
+  const refreshMaxAge = options.refreshTokenMaxAge ?? REFRESH_TOKEN_MAX_AGE
   const [accessToken, refreshToken] = await Promise.all([
     sign(user, "access", ACCESS_TOKEN_MAX_AGE),
-    sign(user, "refresh", REFRESH_TOKEN_MAX_AGE),
+    sign(user, "refresh", refreshMaxAge),
   ])
 
   return {
@@ -88,7 +95,8 @@ export async function verifyMobileToken(
       audience: AUDIENCE,
     })
 
-    if (payload.typ !== expected || typeof payload.sub !== "string") return null
+    if (payload.typ !== expected || typeof payload.sub !== "string" ||
+        typeof payload.iat !== "number" || typeof payload.exp !== "number") return null
 
     return {
       sub: payload.sub,
@@ -96,6 +104,8 @@ export async function verifyMobileToken(
       name: (payload.name as string) ?? null,
       role: (payload.role as string) ?? "USER",
       typ: expected,
+      issuedAt: payload.iat,
+      expiresAt: payload.exp,
     }
   } catch {
     return null

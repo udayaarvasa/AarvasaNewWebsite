@@ -24,6 +24,13 @@ export const INQUIRY_LIMIT = { maxTokens: 10, refillRatePerSecond: 10 / 3600 }
 /** Refresh is legitimate and frequent, so it gets much more headroom. */
 export const AUTH_REFRESH_LIMIT = { maxTokens: 60, refillRatePerSecond: 60 / 3600 }
 
+/** OTP requests: five per IP per fifteen minutes. */
+export const OTP_REQUEST_LIMIT = { maxTokens: 5, refillRatePerSecond: 5 / 900 }
+/** OTP verification attempts: ten per IP per fifteen minutes. */
+export const OTP_VERIFY_LIMIT = { maxTokens: 10, refillRatePerSecond: 10 / 900 }
+/** One delivery request per destination per minute, per app instance. */
+export const OTP_DESTINATION_LIMIT = { maxTokens: 1, refillRatePerSecond: 1 / 60 }
+
 /** ~20 password attempts per account per 15 minutes, whatever address they come from. */
 export const AUTH_ACCOUNT_LIMIT = { maxTokens: 20, refillRatePerSecond: 20 / 900 }
 
@@ -59,6 +66,10 @@ export function authRateLimited(
   config: { maxTokens: number; refillRatePerSecond: number }
 ): boolean {
   return isRateLimited(`${scope}:${clientIp(req)}`, config)
+}
+
+export function otpDestinationRateLimited(channel: string, destination: string): boolean {
+  return isRateLimited(`auth:otp:destination:${channel}:${destination}`, OTP_DESTINATION_LIMIT)
 }
 
 /**

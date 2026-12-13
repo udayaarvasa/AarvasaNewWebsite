@@ -3,6 +3,7 @@ import { OrbitControls } from "./orbit-controls";
 import { measureViewerWidth, openingView } from "./framing";
 import type { SceneContent } from "./scene-content";
 import type { LoadProgress, ModelView } from "../types";
+import { resolveProtectedMediaUrl } from "@/lib/media/client-signed-url";
 
 
 // Asset.resource is typed as `object`, and the GLB parser's resource class does
@@ -62,9 +63,10 @@ export async function loadModel(
   mobileView?: ModelView,
   load: { onProgress?: (progress: LoadProgress) => void; signal?: AbortSignal } = {},
 ): Promise<SceneContent> {
-  const blobUrl = load.onProgress ? await fetchWithProgress(url, load.onProgress, load.signal) : null;
+  const resolvedUrl = await resolveProtectedMediaUrl(url, { signal: load.signal });
+  const blobUrl = load.onProgress ? await fetchWithProgress(resolvedUrl, load.onProgress, load.signal) : null;
   try {
-    return await instantiate(app, url, blobUrl, view, mobileView);
+    return await instantiate(app, resolvedUrl, blobUrl, view, mobileView);
   } finally {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
   }

@@ -31,7 +31,10 @@ export async function ProjectCards({ query = {} }: { query?: ProjectQuery } = {}
   const withModel = await projectsWithModel(items);
 
   return (
-    <div className="grid gap-[var(--s-6)] md:grid-cols-2 lg:grid-cols-3">
+    /* auto-rows-fr: every row takes the tallest card's height, so a card with an
+       extra line (an inventory date, a wrapped location) never sits taller
+       than its neighbours or the row above. */
+    <div className="grid auto-rows-fr gap-[var(--s-6)] md:grid-cols-2 lg:grid-cols-3">
       {items.map((project, i) => {
         /* A card frame, not the hero — the listing and the project page should
            not open on the same picture. */
@@ -54,13 +57,13 @@ export async function ProjectCards({ query = {} }: { query?: ProjectQuery } = {}
         const inr = inrEstimate(entryPrice ?? 0, project.currency);
 
         return (
-          <MotionReveal key={project.slug} delay={Math.min(i, 3) * 0.09}>
+          <MotionReveal key={project.slug} delay={Math.min(i, 3) * 0.09} className="h-full">
             <Link
               href={`/projects/${project.slug}`}
-              className="group lux-gold-border block overflow-hidden rounded-[24px] bg-paper-raised transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-2 hover:shadow-[0_40px_80px_rgba(0,0,0,0.55),0_0_0_1px_rgba(217,194,154,0.25)]"
+              className="group lux-gold-border flex h-full flex-col overflow-hidden rounded-[24px] bg-paper-raised transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-2 hover:shadow-[0_40px_80px_rgba(0,0,0,0.55),0_0_0_1px_rgba(217,194,154,0.25)]"
               data-hov
             >
-              <div className="relative aspect-[4/3] overflow-hidden">
+              <div className="relative aspect-[4/3] shrink-0 overflow-hidden">
                 {cover ? (
                   <Image
                     src={cover}
@@ -99,13 +102,13 @@ export async function ProjectCards({ query = {} }: { query?: ProjectQuery } = {}
                 </span>
               </div>
 
-              <div className="p-6">
+              <div className="flex flex-1 flex-col p-6">
                 <h3 className="av-display text-[30px] font-normal leading-none text-ink">{project.name}</h3>
-                <p className="mt-2 flex items-start gap-1.5 text-[13px] text-ink-muted">
+                <p className="mb-5 mt-2 flex items-start gap-1.5 text-[13px] text-ink-muted">
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
                   {project.location}, {project.city}
                 </p>
-                <div className="mt-5 flex items-end justify-between gap-3 border-t border-rule pt-4">
+                <div className="mt-auto flex items-end justify-between gap-3 border-t border-rule pt-4">
                   <p className="av-num shrink-0">
                     <span className="block whitespace-nowrap text-[18px] font-semibold text-gold-ink">{price}</span>
                     {inr && <span className="text-[12.5px] text-ink-muted">{inr}</span>}

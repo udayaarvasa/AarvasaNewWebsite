@@ -15,6 +15,8 @@ var MEDIA_KEY = new RegExp(JSON.parse('__MEDIA_KEY_PATTERN_JSON__'));
 var LIB_KEY = new RegExp(JSON.parse('__LIB_KEY_PATTERN_JSON__'));
 var MEDIA_EXTENSIONS = JSON.parse('__MEDIA_EXTENSIONS_JSON__');
 var LIB_EXTENSIONS = JSON.parse('__LIB_EXTENSIONS_JSON__');
+var SIGNED_QUERY_PATH_PREFIXES = JSON.parse('__SIGNED_QUERY_PATH_PREFIXES_JSON__');
+var PRESERVE_GLB_SIGNED_QUERY = JSON.parse('__PRESERVE_GLB_SIGNED_QUERY_JSON__');
 var PREFLIGHT_MAX_AGE_SECONDS = '86400';
 
 function header(headers, name) {
@@ -87,7 +89,17 @@ function handler(event) {
 
   // Assets are addressed purely by path. Query strings and cookies (including
   // any NextAuth cookie a browser might send) never reach the cache key or S3.
-  request.querystring = {};
+  var requiresSignedUrl = PRESERVE_GLB_SIGNED_QUERY && extensionOf(key) === 'glb';
+  for (var i = 0; i < SIGNED_QUERY_PATH_PREFIXES.length; i++) {
+    if (key.indexOf(SIGNED_QUERY_PATH_PREFIXES[i]) === 0) {
+      requiresSignedUrl = true;
+      break;
+    }
+  }
+  // Preserve CloudFront signature parameters at viewer-request for the
+  // protected behavior. The cache policy excludes query values and CloudFront
+  // strips its reserved signature fields before forwarding to S3.
+  if (!requiresSignedUrl) request.querystring = {};
   request.cookies = {};
   return request;
 }

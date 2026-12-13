@@ -1,4 +1,5 @@
 import type { Project } from "./project-types";
+import { HOLM_CENTRAL_FILMS, HOLM_CENTRAL_FLOOR_PLANS, HOLM_CENTRAL_IMAGERY } from "./holm-central-imagery.ts";
 
 // HOLM Central only. Prices, net areas and counts come from pages 4–7 of
 // HOLM's 15 October 2026 inventory. The sheet also lists HOLM One and LINEA.
@@ -59,7 +60,10 @@ export const holmCentral: Project = {
     },
   ],
   views: ["Community", "Garden and pool"],
-  images: [],
+  images: ["/images/holm-central/twin-towers-3x2.jpg"],
+  imagery: HOLM_CENTRAL_IMAGERY,
+  floorPlans: HOLM_CENTRAL_FLOOR_PLANS,
+  projectFilms: HOLM_CENTRAL_FILMS,
   planImages: [],
   planLabels: [],
   sourceLinks: [

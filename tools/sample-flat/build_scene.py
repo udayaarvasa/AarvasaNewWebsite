@@ -39,6 +39,8 @@ parser.add_argument("--out", required=True)
 parser.add_argument("--quality", choices=["preview", "final"], default="final")
 parser.add_argument("--only", choices=["all", "panos", "glb"], default="all")
 parser.add_argument("--cameras", default="")
+parser.add_argument("--profile", choices=["baseline", "enhanced"], default="baseline",
+                    help="baseline preserves the accepted asset; enhanced adds versioned architectural detail")
 args = parser.parse_args(argv)
 
 SCENE = json.load(open(args.scene))
@@ -49,6 +51,7 @@ QUALITY = {
 }[args.quality]
 H = SCENE["ceilingHeightM"]
 WALL = SCENE["wallThicknessM"]
+ENHANCED = args.profile == "enhanced"
 # Poly Haven models face −Y in Blender (towards the front view): turn them to face north at yaw 0.
 ASSET_FRONT_YAW = 180.0
 timings = {}
@@ -674,6 +677,12 @@ def parametric(f):
             x0 = -hx + 0.18 + i * sw
             part(soft_box(f"{f['id']}-seat-{i}", C_FURN, mat, (x0 + 0.01, -hd + 0.04, 0.3), (x0 + sw - 0.01, hd - 0.22, 0.46), 0.05))
             part(soft_box(f"{f['id']}-back-{i}", C_FURN, mat, (x0 + 0.01, hd - 0.26, 0.4), (x0 + sw - 0.01, hd - 0.04, h - 0.02), 0.06))
+            if ENHANCED:
+                part(box_object(f"{f['id']}-seat-welt-{i}", C_FURN, MAT["linen-white"],
+                                (x0 + 0.06, hd - 0.225, 0.445), (x0 + sw - 0.06, hd - 0.205, 0.462), bevel=0.008))
+                for j, sx in enumerate((x0 + sw * 0.33, x0 + sw * 0.66)):
+                    part(cylinder(f"{f['id']}-tuft-{i}-{j}", C_FURN, MAT["linen-white"],
+                                  sx, hd - 0.145, 0.018, 0.49, 0.505, segments=12))
         part(soft_box(f"{f['id']}-arm-l", C_FURN, mat, (-hx, -hd, 0.12), (-hx + 0.18, hd, 0.62), 0.05))
         part(soft_box(f"{f['id']}-arm-r", C_FURN, mat, (hx - 0.18, -hd, 0.12), (hx, hd, 0.62), 0.05))
         part(soft_box(f"{f['id']}-pillow-1", C_FURN, MAT["linen-clay"], (-hx + 0.24, hd - 0.36, 0.44), (-hx + 0.66, hd - 0.2, 0.84), 0.06))
@@ -698,6 +707,10 @@ def parametric(f):
         creases.strength = 0.012
         part(soft_box(f"{f['id']}-cushion", C_FURN, MAT["linen-clay"], (-0.18, -hd + 0.42, 0.56), (0.18, -hd + 0.54, 0.84), 0.05))
         part(soft_box(f"{f['id']}-throw", C_FURN, MAT["linen-clay"], (-hx, hd - 0.62, 0.56), (hx, hd - 0.12, 0.63), 0.03))
+        if ENHANCED:
+            for i, offset in enumerate((-0.22, 0.22)):
+                part(box_object(f"{f['id']}-runner-seam-{i}", C_FURN, MAT["linen-white"],
+                                (offset - 0.012, hd - 0.58, 0.635), (offset + 0.012, hd - 0.16, 0.646), bevel=0.004))
         for i, x0 in enumerate((-hx + 0.12, 0.04)):
             part(soft_box(f"{f['id']}-pillow-{i}", C_FURN, MAT["linen-white"], (x0, -hd + 0.14, 0.54), (x0 + w / 2 - 0.16, -hd + 0.5, 0.7), 0.07))
     elif kind == "wardrobe":
@@ -732,12 +745,18 @@ def parametric(f):
         sol.thickness = 0.008
         shade_smooth(obj, True)
         part(obj)
+        if ENHANCED:
+            part(cylinder(f"{f['id']}-rod", C_FURN, MAT["metal-bronze"], 0, 0.03, 0.018, h + 0.01, h + 0.035, segments=16))
+            part(cylinder(f"{f['id']}-finial-l", C_FURN, MAT["metal-bronze"], -hx, 0.03, 0.035, h + 0.002, h + 0.04, segments=16))
+            part(cylinder(f"{f['id']}-finial-r", C_FURN, MAT["metal-bronze"], hx, 0.03, 0.035, h + 0.002, h + 0.04, segments=16))
     elif kind == "vanity":
         part(box_object(f"{f['id']}-cabinet", C_FURN, mat, (-hx, -hd, 0.32), (hx, hd, h - 0.03), bevel=0.006))
         part(box_object(f"{f['id']}-counter", C_FURN, MAT["stone-white"], (-hx - 0.01, -hd - 0.01, h - 0.03), (hx + 0.01, hd + 0.01, h), bevel=0.004))
         for bx in ((-w / 4, w / 4) if w >= 1.4 else (0.0,)):
             part(soft_box(f"{f['id']}-basin", C_FURN, MAT["ceramic-white"], (bx - 0.2, -0.15, h), (bx + 0.2, 0.19, h + 0.12), 0.04))
             part(box_object(f"{f['id']}-tap", C_FURN, MAT["metal-bronze"], (bx - 0.012, -hd + 0.02, h), (bx + 0.012, -hd + 0.05, h + 0.3), bevel=0.005))
+        if ENHANCED:
+            part(box_object(f"{f['id']}-toe-kick", C_FURN, MAT["charcoal"], (-hx + 0.06, hd - 0.025, 0.08), (hx - 0.06, hd + 0.008, 0.18), bevel=0.012))
     elif kind == "mirror":
         part(box_object(f"{f['id']}-glass", C_FURN, MAT["mirror"], (-hx, -0.01, 0), (hx, 0.01, h), bevel=0.004))
         part(box_object(f"{f['id']}-glow", C_FURN, MAT["glow"], (-hx - 0.012, -0.02, -0.012), (hx + 0.012, -0.012, h + 0.012)))
@@ -767,6 +786,10 @@ def parametric(f):
         pillows = [MAT["linen-clay"], MAT["linen-white"], MAT["wool-sand"], MAT["linen-clay"]]
         for i, x0 in enumerate((-hx + 0.28, -hx + 0.72, hx - 1.1, hx - 0.62)):
             part(soft_box(f"{f['id']}-pillow-{i}", C_FURN, pillows[i], (x0, -hd + 0.22, 0.44), (x0 + 0.44, -hd + 0.38, 0.86), 0.07))
+        if ENHANCED:
+            for i, x0 in enumerate((-hx + 0.35, -hx + 1.25, hx - 0.95)):
+                part(box_object(f"{f['id']}-welt-{i}", C_FURN, MAT["linen-white"],
+                                (x0, hd - 0.07, 0.445), (x0 + 0.62, hd - 0.045, 0.462), bevel=0.008))
         part(soft_box(f"{f['id']}-throw", C_FURN, MAT["linen-white"], (hx - cw + 0.05, hd + 0.05, 0.47), (hx - 0.05, hd + reach - 0.1, 0.5), 0.015, 0))
         for sx in (-hx + 0.06, hx - 0.1):
             for sy in (-hd + 0.06, hd + reach - 0.1):

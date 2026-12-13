@@ -98,7 +98,10 @@ export const inquirySchema = z.object({
   email: z.string().email("Invalid email"),
   phone: z.string().optional(),
   message: z.string().min(10, "Message must be at least 10 characters").max(1000),
-  propertyId: z.string().min(1),
+  // Either may be absent: a general enquiry (contact page, developers page, the
+  // app's desk card) is about neither a listing nor a catalogue project.
+  propertyId: z.string().min(1).max(100).optional(),
+  projectSlug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid project").max(120).optional(),
 });
 
 export type CreatePropertyInput = z.input<typeof createPropertySchema>;

@@ -3,7 +3,10 @@ generator client {
   // The media processing Lambdas run on Node 24 / ARM64, so the client needs an
   // engine for that platform as well as the developer's own machine. Without
   // the second target the worker starts and then fails on its first query.
-  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
+  // The website image runs on node:24-alpine with OpenSSL 3. Its build stage
+  // has no OpenSSL, so "native" there resolves to the musl OpenSSL 1.1 engine
+  // and every query in the running container failed; name the runtime engine.
+  binaryTargets = ["native", "linux-arm64-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
 }
 
 datasource db {
@@ -156,9 +159,45 @@ model User {
   developerConversations ChatConversation[]      @relation("DeveloperConversations")
   chatMessages           ChatMessage[]
   analyticsEvents        AnalyticsEvent[]
+  mobileRefreshTokens    MobileRefreshToken[]
+  otpChallenges          OtpChallenge[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model MobileRefreshToken {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  userId        String
+  expiresAt     DateTime
+  legacyTransitionExpiresAt DateTime?
+  consumedAt    DateTime?
+  revokedAt     DateTime?
+  replacedByHash String?
+  /// One sign-in's lineage. Reuse of a spent token revokes every token in it.
+  familyId      String
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId, expiresAt])
+}
+
+model OtpChallenge {
+  id          String    @id @default(cuid())
+  channel     String
+  purpose     String
+  destination String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  userId      String?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([destination, purpose, expiresAt])
 }
 
 model Account {
@@ -260,15 +299,19 @@ model Inquiry {
   name       String
   email      String
   phone      String?
-  message    String   @db.Text
-  propertyId String
-  userId     String?
-  createdAt  DateTime @default(now())
+  message     String   @db.Text
+  /// A database listing, when the enquiry is about one.
+  propertyId  String?
+  /// A catalogue project (src/lib/projects.ts), when the enquiry is about one.
+  projectSlug String?
+  userId      String?
+  createdAt   DateTime @default(now())
 
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([propertyId])
+  @@index([projectSlug])
 }
 
 // ─── Immersive Media ──────────────────────────────────────────────────────────

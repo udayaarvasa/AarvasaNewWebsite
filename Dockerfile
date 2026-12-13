@@ -7,13 +7,13 @@
 # NEXT_PUBLIC_* values are compiled into the client bundle, so they are build
 # arguments; the Maps browser key is referrer-restricted and public by design.
 
-FROM node:24-bookworm-slim AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci --no-audit --no-fund
 
-FROM node:24-bookworm-slim AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 \
@@ -22,11 +22,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npx prisma generate && npx next build
 
-FROM node:24-bookworm-slim AS run
+FROM node:24-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
- && rm -rf /var/lib/apt/lists/* && useradd --system --uid 1001 nextjs
+RUN apk add --no-cache ca-certificates openssl \
+ && addgroup -S -g 1001 nextjs \
+ && adduser -S -D -H -u 1001 -G nextjs nextjs
 COPY --from=build --chown=nextjs /app/.next/standalone ./
 COPY --from=build --chown=nextjs /app/.next/static ./.next/static
 COPY --from=build --chown=nextjs /app/public ./public

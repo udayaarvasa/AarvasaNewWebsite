@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
-import { ModelDeliveryProdStack, PROD_MODEL_READ_ORIGINS, validateReviewOrigins } from "../src/stacks/model-delivery-prod-stack";
+import { ModelDeliveryProdStack, PROD_MODEL_READ_ORIGINS, PROTECTED_MODEL_PATH_PATTERNS, validateReviewOrigins } from "../src/stacks/model-delivery-prod-stack";
 
 const app = new App();
 const stack = new ModelDeliveryProdStack(app, "ModelsProdTest", {
@@ -63,6 +63,13 @@ describe("production model delivery", () => {
     assert.ok(origin.OriginAccessControlId);
     assert.ok(!(origin.S3OriginConfig as { OriginAccessIdentity?: string } | undefined)?.OriginAccessIdentity);
   });
+
+  it("keeps the distribution public until a trusted key group is explicitly supplied", () => {
+    const [distribution] = ofType("AWS::CloudFront::Distribution");
+    const config = distribution.DistributionConfig as { DefaultCacheBehavior: Record<string, unknown>; CacheBehaviors?: { Items?: unknown[] } };
+    assert.equal(config.DefaultCacheBehavior.TrustedKeyGroups, undefined);
+    assert.equal(config.CacheBehaviors?.Items?.length ?? 0, 0);
+  });
 });
 
 describe("staging review origins on production model delivery", () => {
@@ -73,6 +80,27 @@ describe("staging review origins on production model delivery", () => {
     return Template.fromStack(s).toJSON() as { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }> };
   };
   const props = (tpl: ReturnType<typeof synth>, type: string) => Object.values(tpl.Resources).filter((r) => r.Type === type).map((r) => r.Properties);
+
+  it("requires signatures only on REEF residence paths during the legacy-client transition", () => {
+    const a = new App();
+    const s = new ModelDeliveryProdStack(a, "ModelsProdProtected", {
+      env: { account: "123456789012", region: "ap-south-1" },
+      namePrefix: "aarvasa-models-prod",
+      protectedModelTrustedKeyGroupId: "K1234567890123",
+    });
+    const tpl = Template.fromStack(s).toJSON() as { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }> };
+    const [distribution] = props(tpl, "AWS::CloudFront::Distribution");
+    const config = distribution.DistributionConfig as { CacheBehaviors: Array<Record<string, unknown>> };
+    assert.equal(config.CacheBehaviors.length, PROTECTED_MODEL_PATH_PATTERNS.length);
+    assert.deepEqual(config.CacheBehaviors.map((item) => item.PathPattern), [...PROTECTED_MODEL_PATH_PATTERNS]);
+    assert.deepEqual([...PROTECTED_MODEL_PATH_PATTERNS], ["m/reefresidence/*"]);
+    for (const behavior of config.CacheBehaviors) {
+      assert.deepEqual(behavior.TrustedKeyGroups, ["K1234567890123"]);
+    }
+    const [fn] = props(tpl, "AWS::CloudFront::Function");
+    assert.ok(String(fn.FunctionCode).includes("SIGNED_QUERY_PATH_PREFIXES"));
+    assert.equal(props(tpl, "AWS::CloudFront::KeyGroup").length, 0, "key material is managed outside this CDK stack");
+  });
 
   it("changes nothing unless a review origin is named", () => {
     // Identical to the template the existing tests check, which matches what is deployed.

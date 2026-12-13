@@ -9,6 +9,9 @@ const protectedRoutes = [
   "/property/manage",
   "/properties/create",
   "/properties/edit"
+  ,"/experience/reef"
+  ,"/blockchain/demo"
+  ,"/advisor"
 ]
 
 // Routes only accessible by specific roles
@@ -80,5 +83,8 @@ export const config = {
     "/property/manage/:path*",
     "/properties/create",
     "/properties/edit/:path*",
+    "/experience/reef/:path*",
+    "/blockchain/demo/:path*",
+    "/advisor/:path*",
   ],
 }

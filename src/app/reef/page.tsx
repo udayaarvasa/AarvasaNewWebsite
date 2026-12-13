@@ -8,6 +8,7 @@ import { RevealGroup, RevealItem, Reveal } from "@/components/av/motion";
 import { projectImageSrc } from "@/lib/project-types";
 import { reefCollection } from "@/lib/reef-collection";
 import { formatCurrency, inrEstimate } from "@/lib/currency";
+import { ReefEntryLink } from "@/components/experience/reef-entry-link";
 
 /**
  * THE REEF COLLECTION.
@@ -87,6 +88,7 @@ export default function ReefCollectionPage() {
               </li>
             ))}
           </ol>
+          <ReefEntryLink variant="collection" />
       </PageHero>
 
       {/* ── Paper: the listed projects, read as data ───────────────────── */}
