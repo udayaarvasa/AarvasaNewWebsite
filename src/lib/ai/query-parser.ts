@@ -141,7 +141,7 @@ const AFFORDABLE_PATTERNS =
    The advisor publishes no such figure or recommendation, so these are flagged
    for the refusal line, whether or not they carry a number. */
 const RETURNS_PATTERNS =
-  /\b(roi|returns?|apprecia\w*|capital\s*(?:gain|growth|appreciation)s?|profit\w*|upside|resale\s*value|price\s*growth|good\s*(?:buy|investment|deal))\b/i;
+  /\b(roi|returns?|apprecia\w*|capital\s*(?:gain|growth|appreciation)s?|profit\w*|upside|resale\s*value|price\s*growth|good\s*(?:buy|investment|deal)|buy-?\s*back|(?:guaranteed|assured|fixed)\s+(?:income|rent\w*|returns?|profit\w*|gains?|payouts?))\b/i;
 
 const RENTAL_YIELD_PATTERNS =
   /\b(rental|rent|yield|passive\s*income|monthly\s*income|letting|tenant|lease\s*income|cash\s*flow)\b/i;

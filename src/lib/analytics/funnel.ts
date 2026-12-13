@@ -55,6 +55,17 @@ export function analyticsId(value: string | null | undefined): string | undefine
   return SAFE_ID.test(id) ? id : undefined;
 }
 
+/**
+ * The visitor's browser-level opt-out: Global Privacy Control or Do Not Track.
+ * When set, events stay on the page (the DOM event still fires for the UI)
+ * and nothing is sent to the collector.
+ */
+export function analyticsOptedOut(nav: unknown = typeof navigator !== "undefined" ? navigator : undefined): boolean {
+  if (!nav || typeof nav !== "object") return false;
+  const n = nav as { globalPrivacyControl?: unknown; doNotTrack?: unknown; msDoNotTrack?: unknown };
+  return n.globalPrivacyControl === true || n.doNotTrack === "1" || n.doNotTrack === "yes" || n.msDoNotTrack === "1";
+}
+
 const recentEvents = new Map<string, number>();
 
 export function resetFunnelDedupeForTest(): void {
@@ -104,8 +115,9 @@ export function trackFunnelEvent(
   if (typeof target.dispatchEvent !== "function" || typeof CustomEvent !== "function") return false;
   target.dispatchEvent(new CustomEvent<FunnelEvent>(FUNNEL_EVENT_TYPE, { detail: event }));
 
-  // Deliver to first-party collector when running in a browser context.
-  if (typeof window !== "undefined") {
+  // Deliver to first-party collector when running in a browser context,
+  // unless the visitor has opted out through their browser.
+  if (typeof window !== "undefined" && !analyticsOptedOut()) {
     const payload = JSON.stringify({ name: event.name, props: event.props });
     if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
       navigator.sendBeacon("/api/analytics/events", new Blob([payload], { type: "application/json" }));
