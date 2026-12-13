@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PrivacyPolicyPage() {
   return (
     <div className="pb-24">
-      <PageHero eyebrow="Effective Date: 01/07/2025" title="Privacy Policy" size="compact" />
+      <PageHero eyebrow="Effective Date: 01/07/2025 · Last updated: December 2026" title="Privacy Policy" size="compact" />
       <div className="mx-auto mt-4 max-w-4xl rounded-[28px] border border-rule bg-paper-raised/60 px-6 py-12 sm:px-12">
 
         <div className="prose prose-lg max-w-none text-ink-muted">
@@ -36,13 +36,26 @@ export default function PrivacyPolicyPage() {
                   <li><strong>Account Info:</strong> Name, DOB, Aadhaar/PAN, address, phone, email, job info.</li>
                   <li><strong>Transactions:</strong> None through the website. Online payments are not currently available, so we do not collect UPI, card or bank details here.</li>
                   <li><strong>Support:</strong> Emails, chats, feedback, survey responses.</li>
+                  <li><strong>Enquiries:</strong> The name, email, phone number and message you send about a property or project.</li>
+                  <li><strong>AI advisor:</strong> The questions you type into the advisor. We do not store advisor conversations in our database.</li>
+                  <li><strong>App messages:</strong> Messages you send to developers in the Aarvasa app.</li>
                 </ul>
               </div>
               <div>
-                <strong className="text-ink">B. Automatically Collected Data:</strong> IP, browser, device, clickstream (via Google Analytics 4).
+                <strong className="text-ink">B. Automatically Collected Data:</strong> Your IP address, browser and device details reach our servers when you load a page, and we use them to deliver the page and to limit abuse. We also record the product events described in section 2D. We do not use Google Analytics or any other third-party analytics or advertising service.
               </div>
               <div>
-                <strong className="text-ink">C. Third-Party Sources:</strong> LinkedIn/X profiles via SSO, credit info (e.g., CIBIL) with consent.
+                <strong className="text-ink">C. Third-Party Sources:</strong> Google, if you choose &quot;Continue with Google&quot;: your name, email address and profile picture. Credit info (e.g., CIBIL) with consent.
+              </div>
+              <div id="analytics">
+                <strong className="text-ink">D. Product Analytics, Cookies and Your Choices:</strong>
+                <ul className="list-disc pl-5 mt-2 space-y-1">
+                  <li><strong>What we record:</strong> Our own servers record named events such as a project page being viewed, a 3D view or guided tour being opened, a search filter being applied, an enquiry being sent or a developer chat being started. An event holds the event name, the time, which project, city or property type it concerns, and a few counts or steps (for example, which filter was used, never what you typed).</li>
+                  <li><strong>Who it is linked to:</strong> If you are signed in, an event is linked to your account. Otherwise it is anonymous. We do not store your IP address, a device identifier or a cookie identifier with an event. Events from Aarvasa&apos;s own test accounts are excluded from the figures we report.</li>
+                  <li><strong>Why:</strong> To understand which projects and features people use and to improve them. Events are not used for advertising and are not shared with or sold to anyone.</li>
+                  <li><strong>Your choice:</strong> If your browser sends a Global Privacy Control or Do Not Track signal, our website does not send these events. In the Aarvasa app, starting a new chat with a developer is recorded by our server when the chat is created; the record holds only the event, the project and your account, never the message.</li>
+                  <li><strong>Cookies and local storage:</strong> We use only the cookies needed to sign you in and keep your session secure. Your property comparison list is kept in your browser&apos;s local storage and is not sent to us. We do not use advertising or third-party analytics cookies.</li>
+                </ul>
               </div>
             </div>
           </section>
@@ -56,6 +69,7 @@ export default function PrivacyPolicyPage() {
                 <li><strong>Contractual:</strong> Account, transactions, support.</li>
                 <li><strong>Legal:</strong> Fraud, tax (Form 26AS), court orders.</li>
                 <li><strong>Legitimate Interest:</strong> Optimization, marketing (opt-out available).</li>
+                <li><strong>Product analytics:</strong> Measuring how our Services are used, with the first-party events described in section 2D (opt-out available).</li>
                 <li><strong>Consent:</strong> Newsletters, third-party sharing.</li>
               </ul>
             </div>
@@ -67,7 +81,14 @@ export default function PrivacyPolicyPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <ul className="list-disc pl-5 space-y-2">
-                <li><strong>Service Providers:</strong> AWS (Mumbai). No payment provider is used, as online payments are not currently available.</li>
+                <li><strong>Service Providers:</strong>
+                  <ul className="list-disc pl-5 mt-2 space-y-1">
+                    <li>Amazon Web Services (United States, us-east-1 region): hosting, our database and delivery of images, films and 3D models.</li>
+                    <li>Google: sign-in, if you choose &quot;Continue with Google&quot;; maps on project pages, which your browser loads directly from Google; and the AI advisor, whose questions are processed by Google&apos;s Gemini service to produce answers.</li>
+                    <li>Cloudinary: storage of images that signed-in users upload.</li>
+                    <li>No payment provider is used, as online payments are not currently available.</li>
+                  </ul>
+                </li>
                 <li><strong>Regulators:</strong> SEBI, RBI, law enforcement.</li>
                 <li><strong>Business Transfers:</strong> In mergers/acquisitions with notice.</li>
               </ul>
@@ -84,6 +105,7 @@ export default function PrivacyPolicyPage() {
                 <li><strong>Access:</strong> Export data from Dashboard in CSV/PDF.</li>
                 <li><strong>Rectify/Delete:</strong> Fix errors unless retention is required.</li>
                 <li><strong>Marketing:</strong> Unsubscribe from emails or use Google Ads Settings.</li>
+                <li><strong>Analytics:</strong> Turn on Global Privacy Control or Do Not Track in your browser (see section 2D).</li>
               </ul>
             </div>
           </section>
@@ -113,6 +135,7 @@ export default function PrivacyPolicyPage() {
                 <li><strong>KYC:</strong> 10 years post-closure</li>
                 <li><strong>Transaction History:</strong> 7 years (as per IT Act)</li>
                 <li><strong>Marketing Preferences:</strong> Until user opts out</li>
+                <li><strong>Product analytics events:</strong> We have not yet set an automatic deletion period. If an account is deleted, its events are kept without any link to that account.</li>
               </ul>
             </div>
           </section>
@@ -123,7 +146,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <div className="space-y-4 text-sm sm:text-base leading-relaxed">
               <p>
-                EU/UK data is processed in India with Standard Contractual Clauses (SCCs).
+                Our Services are hosted by Amazon Web Services in the United States. The providers listed in section 4 may process data in other countries.
               </p>
             </div>
           </section>
