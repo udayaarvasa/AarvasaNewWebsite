@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { trackFunnelEvent } from "@/lib/analytics/funnel";
 
 /**
  * Filter rail on paper — a sticky panel at lg and up, a sheet below it.
@@ -33,6 +34,9 @@ const SORT_OPTIONS = [
   { value: "price_desc", label: "Price ↓" },
   { value: "featured", label: "Featured" },
 ];
+
+/** Filter controls on this panel, as reported to analytics (names only). */
+const FILTER_KEYS = ["search", "city", "propertyType", "minPrice", "maxPrice", "bedrooms", "verified", "sortBy"];
 
 const BEDROOMS = ["1", "2", "3", "4"];
 
@@ -67,6 +71,16 @@ export function PropertyFilters({ className }: { className?: string }) {
       if (value) params.set(key, value);
       else params.delete(key);
       params.delete("page"); // reset pagination on filter change
+      /* Which filter changed, never its value: the free-text search box
+         is one of these keys and must not leave the page. */
+      if (FILTER_KEYS.includes(key)) {
+        trackFunnelEvent("filter_applied", {
+          surface: "listings",
+          via: "filter",
+          step: key.toLowerCase(),
+          count: FILTER_KEYS.filter((k) => params.get(k)).length,
+        });
+      }
       router.push(`/listings?${params.toString()}`);
     },
     [router, searchParams],

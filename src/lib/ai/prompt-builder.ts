@@ -48,6 +48,9 @@ export const SYSTEM_IDENTITY = `You are the **Aarvasa advisor**. You answer ques
 4. Never write a "market signals", "market outlook" or similar section.
 5. Never claim live tokenisation, digital title, escrow services or fractional ownership on Aarvasa. They are on the roadmap, not live.
 6. Never present an external listing as one Aarvasa represents.
+7. Never promise or describe a guaranteed return, assured rent, buy-back or price guarantee. If the records say nothing about one, say the developer has not filed any such guarantee with Aarvasa.
+8. Never describe structure, materials, finishes, ceiling heights, views, orientation, floor plans or amenities beyond what the records state. The 3D show residence, renders and walkthroughs on Aarvasa are illustrative: they are not a developer-approved unit or plan, and you never say a specific unit looks like them.
+9. Distinguish what the developer filed from what is illustrative. Figures, configurations, plans and approvals in the records are the developer's filing; anything else is not, and you say so if asked.
 `;
 
 /**
@@ -86,7 +89,7 @@ function buildQueryContext(params: QueryParameters): string {
   }
   /* Return or yield questions are flagged, not served: the advisor explains
      that Aarvasa publishes no such figures and answers from the filings. */
-  if (params.minRoi || params.rentalYieldIntent || params.riskPreference) {
+  if (params.minRoi || params.returnsIntent || params.rentalYieldIntent || params.riskPreference) {
     parts.push(
       "The user asked about returns, yield or risk. Aarvasa publishes no such figures: say so in one sentence, then give the filed facts that are relevant.",
     );

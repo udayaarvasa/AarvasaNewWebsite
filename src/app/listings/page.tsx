@@ -11,6 +11,8 @@ import { SectionHead, Wrap } from "@/components/av/primitives";
 import { SectionIndex } from "@/components/av/graphics";
 import { CinematicBanner } from "@/components/av/banner";
 import { projectImageSrc } from "@/lib/project-types";
+import { FunnelBeacon } from "@/components/analytics/funnel-beacon";
+import { analyticsId } from "@/lib/analytics/funnel";
 import { publishedProjects } from "@/lib/projects";
 
 export const metadata = {
@@ -30,6 +32,9 @@ const RESULT_FILTERS = [
   "bedrooms",
   "verified",
 ] as const;
+
+/** The property-filter types (components/property/property-filters.tsx). */
+const ANALYTICS_PROPERTY_TYPES = ["APARTMENT", "1BHK", "2BHK", "3BHK", "VILLA", "STUDIO", "PENTHOUSE", "PLOT", "OFFICE", "COMMERCIAL"];
 
 type Query = Partial<Record<(typeof RESULT_FILTERS)[number] | "sortBy" | "page", string>>;
 
@@ -71,8 +76,29 @@ export default async function ListingsPage({
      unrelated location, which is exactly the misreading being fixed. */
   const showEditorialLead = !isFiltered && lead && leadSrc;
 
+  /* Search intent only: which filters, never the free-text query itself. City
+     and type are reported only when they are values the platform offers, so a
+     hand-typed URL cannot carry arbitrary text into analytics. */
+  const bedrooms = q.bedrooms ? Number(q.bedrooms) : Number.NaN;
+  const knownCity = publishedProjects().some((p) => p.city.toLowerCase() === city.toLowerCase());
+  const knownType = ANALYTICS_PROPERTY_TYPES.includes(q.propertyType ?? "");
   return (
     <div className="pb-[var(--s-24)]">
+      {isFiltered ? (
+        <FunnelBeacon
+          name="property_search"
+          props={{
+            surface: "listings",
+            via: "filter",
+            city: knownCity ? analyticsId(city) : undefined,
+            category: knownType ? analyticsId(q.propertyType) : undefined,
+            bedrooms: Number.isInteger(bedrooms) ? bedrooms : undefined,
+            count: RESULT_FILTERS.filter((k) => q[k]).length,
+          }}
+        />
+      ) : (
+        <FunnelBeacon name="landing_visit" props={{ surface: "listings" }} />
+      )}
       <PageHero
         eyebrow="Discover"
         title={city ? `Properties in *${city}*` : "Every address, *examined.*"}

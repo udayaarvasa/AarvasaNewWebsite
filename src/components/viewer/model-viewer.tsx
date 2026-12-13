@@ -34,6 +34,7 @@ export function ModelViewer({
       loadOn="interaction"
       lighting={model.lighting}
       onStatusChange={onStatusChange}
+      analyticsId={analyticsId}
       overlay={
         experience
           ? (engine, status) => <XrControls engine={engine} status={status} experience={experience} support={support} analyticsId={analyticsId} />

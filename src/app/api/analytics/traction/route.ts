@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { filterEventsByRange, readFunnelEvents, summarizeTraction, TRACTION_KPI_DEFINITIONS } from "@/lib/analytics/store";
 import { getAuthUser } from "@/lib/auth-context";
 import { prisma } from "@/lib/prisma";
+import { computeTractionDbMetrics, parseTractionRange, type TractionDbMetrics } from "@/lib/analytics/traction-db";
 
 export const dynamic = "force-dynamic";
 
@@ -14,28 +15,18 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
-  const url = new URL(req.url);
-  const days = Number(url.searchParams.get("days"));
-  const fromParam = url.searchParams.get("from");
-  const toParam = url.searchParams.get("to");
-  const fromMs = Number.isFinite(days) && days > 0 ? Date.now() - days * 86_400_000 : fromParam ? Date.parse(fromParam) : undefined;
-  const toMs = toParam ? Date.parse(toParam) : undefined;
+  const parsed = parseTractionRange(new URL(req.url).searchParams);
+  if (!parsed.ok) {
+    return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+  }
+  const { range } = parsed;
 
-  const events = filterEventsByRange(readFunnelEvents(), {
-    fromMs: Number.isFinite(fromMs) ? fromMs : undefined,
-    toMs: Number.isFinite(toMs) ? toMs : undefined,
-  });
-  const summary = summarizeTraction(events);
+  const summary = summarizeTraction(filterEventsByRange(readFunnelEvents(), range));
 
-  let dbMetrics: { registeredUsers: number; totalInquiries: number; persistedEvents: number } | null = null;
+  let dbMetrics: TractionDbMetrics | null = null;
   if (process.env.DATABASE_URL && !process.env.DATABASE_URL.includes("127.0.0.1:1")) {
     try {
-      const [registeredUsers, totalInquiries, persistedEvents] = await Promise.all([
-        prisma.user.count(),
-        prisma.inquiry.count(),
-        prisma.analyticsEvent.count(),
-      ]);
-      dbMetrics = { registeredUsers, totalInquiries, persistedEvents };
+      dbMetrics = await computeTractionDbMetrics(prisma, range);
     } catch {
       dbMetrics = null;
     }
@@ -44,6 +35,10 @@ export async function GET(req: Request) {
   return NextResponse.json({
     success: true,
     summary,
+    /* `summary` is this container's buffer since its last start; `dbMetrics`
+       is the authoritative figure, with test accounts counted apart. */
+    range: { from: range.fromMs ? new Date(range.fromMs).toISOString() : null, to: range.toMs ? new Date(range.toMs).toISOString() : null },
+    dataSources: { summary: "in-memory buffer (this container only)", dbMetrics: "PostgreSQL, test accounts excluded" },
     dbMetrics,
     kpis: TRACTION_KPI_DEFINITIONS,
   });

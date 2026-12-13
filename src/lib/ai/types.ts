@@ -72,6 +72,8 @@ export interface QueryParameters {
   luxuryPreference?: "luxury" | "affordable" | "mid-range";
   /** Whether user explicitly asked about rental yield/income */
   rentalYieldIntent: boolean;
+  /** Asked about returns, appreciation or whether to buy (AAR-051): declined, never answered with a figure. */
+  returnsIntent?: boolean;
   intent: "invest" | "rent" | "compare" | "general" | "greeting";
 }
 

@@ -210,6 +210,7 @@ export function ViewerLab({ initialLoadOn }: { initialLoadOn: "visible" | "inter
               // Changing the load strategy only makes sense from a fresh mount.
               key={`${loadOn}-${lighting}`}
               label="Viewer lab scene"
+              analyticsId="viewer-lab"
               source={SOURCES[scene]}
               loadOn={loadOn}
               autoRotate={autoRotate === "on"}

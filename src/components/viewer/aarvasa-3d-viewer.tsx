@@ -16,6 +16,7 @@ import {
 } from "@/lib/viewer/capabilities";
 import { sourceFromKey, sourceKey } from "@/lib/viewer/source";
 import { GUIDED_TOUR_DWELL_MS, MODEL_VIEWS, nextTourStep, tourCaption } from "@/lib/viewer/guided-tour";
+import { trackFunnelEvent } from "@/lib/analytics/funnel";
 import { readViewerTheme } from "@/lib/viewer/theme";
 import type { LoadProgress, ViewerEngine, ViewerLighting, ViewerSource, ViewerStatus } from "@/lib/viewer/types";
 
@@ -67,6 +68,8 @@ export type Aarvasa3DViewerProps = {
    * panel) passes the element holding both, so full screen keeps them.
    */
   fullscreenTarget?: React.RefObject<HTMLElement | null>;
+  /** Project slug for the funnel's guided-tour events; omitted, nothing is reported. */
+  analyticsId?: string;
 };
 
 type Phase =
@@ -96,6 +99,7 @@ export function Aarvasa3DViewer({
   overlay,
   loadLabel,
   fullscreenTarget,
+  analyticsId,
 }: Aarvasa3DViewerProps) {
   const viewerId = useId();
   const containerRef = useRef<HTMLElement>(null);
@@ -245,10 +249,14 @@ export function Aarvasa3DViewer({
     const timer = window.setTimeout(() => {
       const next = nextTourStep(tourStep, MODEL_VIEWS.length);
       if (next === null) engine.resetView();
+      // Ran to the end without the visitor taking over.
+      if (next === null && analyticsId) {
+        trackFunnelEvent("guided_tour_completed", { surface: "project", project: analyticsId, count: MODEL_VIEWS.length });
+      }
       setTourStep(next);
     }, GUIDED_TOUR_DWELL_MS);
     return () => window.clearTimeout(timer);
-  }, [tourStep, engine]);
+  }, [tourStep, engine, analyticsId]);
   const touring = tourStep !== null;
 
   const status: ViewerStatus = (() => {
@@ -479,6 +487,7 @@ export function Aarvasa3DViewer({
                 onClick={() => {
                   setOrbiting(false);
                   setTourStep(0);
+                  if (analyticsId) trackFunnelEvent("guided_tour_started", { surface: "project", project: analyticsId });
                 }}
                 aria-label="Guided tour of the model's views"
                 className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-foreground/10 sm:px-2.5"

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Plate, Status } from "@/components/av/primitives";
 import { currencyForCountry, formatCurrency } from "@/lib/currency";
 import { cn } from "@/lib/utils";
+import { FunnelBeacon } from "@/components/analytics/funnel-beacon";
 import type { PropertyListing } from "@/types/property";
 
 /**
@@ -181,6 +182,7 @@ export function CompareView() {
 
   return (
     <>
+      <FunnelBeacon name="compare_action" props={{ surface: "compare", count: items.length }} />
       <div className="mb-[var(--s-5)] flex flex-wrap items-center gap-[var(--s-2)]">
         <button
           type="button"

@@ -137,6 +137,12 @@ const LUXURY_PATTERNS =
 const AFFORDABLE_PATTERNS =
   /\b(affordable|budget|cheap|low[\s-]cost|value|economical|starter|entry[\s-]level|modest|reasonable)\b/i;
 
+/* Questions about returns, appreciation or whether something is a good buy.
+   The advisor publishes no such figure or recommendation, so these are flagged
+   for the refusal line, whether or not they carry a number. */
+const RETURNS_PATTERNS =
+  /\b(roi|returns?|apprecia\w*|capital\s*(?:gain|growth|appreciation)s?|profit\w*|upside|resale\s*value|price\s*growth|good\s*(?:buy|investment|deal)|buy-?\s*back|(?:guaranteed|assured|fixed)\s+(?:income|rent\w*|returns?|profit\w*|gains?|payouts?))\b/i;
+
 const RENTAL_YIELD_PATTERNS =
   /\b(rental|rent|yield|passive\s*income|monthly\s*income|letting|tenant|lease\s*income|cash\s*flow)\b/i;
 
@@ -198,6 +204,7 @@ export function parseQuery(query: string, projects: readonly NamedProject[] = []
 
   // ── Rental yield intent ──
   const rentalYieldIntent = RENTAL_YIELD_PATTERNS.test(lower);
+  const returnsIntent = minRoi !== undefined || RETURNS_PATTERNS.test(lower);
 
   // ── Intent detection ──
   let intent: QueryParameters["intent"] = "general";
@@ -219,6 +226,7 @@ export function parseQuery(query: string, projects: readonly NamedProject[] = []
     minRoi,
     luxuryPreference,
     rentalYieldIntent,
+    returnsIntent,
     intent,
   };
 }

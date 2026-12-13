@@ -5,6 +5,7 @@ import { Box, Maximize2, Minus, Plus, RotateCw, Smartphone, X } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { trackViewerEvent } from "@/lib/viewer/analytics";
+import { trackFunnelEvent } from "@/lib/analytics/funnel";
 import { detectWebGL } from "@/lib/viewer/capabilities";
 import type { ViewerEngine, ViewerStatus, ViewerXrEvent } from "@/lib/viewer/types";
 import { detectXrSupport, xrUnavailableMessage, type XrMode, type XrSupport } from "@/lib/viewer/xr-capabilities";
@@ -77,6 +78,8 @@ export function XrControls({ engine, status, experience, support, analyticsId }:
         case "started":
           dispatch({ type: "started" });
           trackViewerEvent(mode === "ar" ? "ar_started" : "vr_started", { project: analyticsId, xrMode: mode });
+          // Public camera AR is disabled; this fires only where an AR session actually starts.
+          if (mode === "ar") trackFunnelEvent("ar_launched", { surface: "project", project: analyticsId });
           break;
         case "surface":
           dispatch({ type: "surface", found: event.found });

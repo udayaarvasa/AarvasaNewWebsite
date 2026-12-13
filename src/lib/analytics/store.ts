@@ -21,9 +21,9 @@ export const TRACTION_KPI_DEFINITIONS: readonly TractionKpiDefinition[] = [
   },
   {
     id: "active_users",
-    label: "Active users (DAU/WAU/MAU)",
-    authoritativeSource: "PostgreSQL Session + aarvasa:funnel",
-    formulaOrQuery: 'SELECT COUNT(DISTINCT "userId") FROM "Session" WHERE expires > NOW();',
+    label: "Active signed-in users (DAU/WAU/MAU by range)",
+    authoritativeSource: "PostgreSQL AnalyticsEvent (test-domain accounts excluded); anonymous visitors are counted as events, not people",
+    formulaOrQuery: 'SELECT COUNT(DISTINCT "userId") FROM "AnalyticsEvent" WHERE "userId" IS NOT NULL AND "createdAt" BETWEEN $from AND $to; -- minus test-domain users',
   },
   {
     id: "property_views",
@@ -46,8 +46,8 @@ export const TRACTION_KPI_DEFINITIONS: readonly TractionKpiDefinition[] = [
   {
     id: "conversion_rate",
     label: "Lead conversion rate",
-    authoritativeSource: "Inquiry / property_detail_view",
-    formulaOrQuery: "(enquiry_submitted + developer_chat) / NULLIF(property_detail_view, 0)",
+    authoritativeSource: "PostgreSQL AnalyticsEvent, production events only",
+    formulaOrQuery: "(enquiry_submitted + developer_chat) / NULLIF(property_detail_view, 0) over the requested range",
   },
 ];
 
